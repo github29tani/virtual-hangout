@@ -1,0 +1,29 @@
+{
+  "id": "FEAT-004",
+  "type": "feat",
+  "description": "WebRTC voice, video, and screen sharing over mesh peer connections with Socket.IO signaling (PRD sections 14, 15, 16). Depends on FEAT-002 (room socket core). Independent of FEAT-003's content features.",
+  "status": "pending",
+  "steps": [
+    "Implement signaling module on the server: webrtc:offer / webrtc:answer / webrtc:ice-candidate relayed only to the target socket within the same room (membership verified), webrtc:peer-left, media:microphone-updated, media:camera-updated, screen:start / screen:stop / screen:presenter-changed — all zod-validated, room-member-only, room settings enforced (voice/video/screenshare toggles).",
+    "Implement web client peer manager: mesh of RTCPeerConnections (one per peer), ICE config built from env (STUN defaults; TURN_URL/USERNAME/CREDENTIAL — when TURN unset show a truthful connection-quality notice, never claim TURN), offer/answer negotiation, ICE trickle, renegotiation on track add, close + remove all tracks/peers on leave, page unload, and server peer-left.",
+    "Implement voice: join/leave voice buttons (per room settings), getUserMedia({audio}) with permission-denied error state, mute/unmute (track.enabled), audio device selection where navigator.mediaDevices permits, speaking detection via WebAudio analyser, per-participant speaking/mic indicators, connection status UI.",
+    "Implement video: camera on/off, device selection, video tiles in participant area with grid view, speaker-focused view, minimized panel; graceful no-camera participants; active-speaker highlight.",
+    "Implement screenshare: getDisplayMedia (screen/window/tab), share stream to peers, presenter indicator, main-stage shared-screen view, stop handling (button + stream 'ended' event), host/moderator permission to stop someone's share, only one presenter at a time (presenter-changed).",
+    "Ensure all media cleanup on room leave, socket disconnect, and route change (no leaked tracks/listeners); room settings disable voice/video/screenshare hides and blocks those controls (server rejects events).",
+    "Tests: signaling relay unit tests (offer relayed only to same-room member, non-member relay rejected, payload validated), track-cleanup unit test of peer manager (all senders closed after leave), media-state event permission tests."
+  ],
+  "acceptance_criteria": [
+    "Signaling unit tests pass",
+    "npm run build exits 0",
+    "In two browsers on localhost: both join voice, see speaking indicators, mute/unmute reflected; camera tiles show; screenshare displays on the other client and stops cleanly",
+    "Denied mic permission shows a clear recovery message, no crash",
+    "Room with voice disabled rejects voice join server-side"
+  ],
+  "verification": [
+    "npm run build",
+    "npm run test",
+    "npm run dev; Journey E and F manually in two browser windows"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

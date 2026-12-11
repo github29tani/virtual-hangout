@@ -1,0 +1,30 @@
+{
+  "id": "FEAT-006",
+  "type": "feat",
+  "description": "Social networking: friends, direct messages, user discovery, notifications, and a fully real-data dashboard (PRD sections 9, 20, 22, 23-invites). Depends on FEAT-001 (users, auth) and FEAT-002 (rooms for invite-to-room and activity feed).",
+  "status": "pending",
+  "steps": [
+    "Implement friends service + REST: POST /api/v1/friends/requests, PATCH /requests/:requestId (accept/reject), DELETE /friends/:userId, GET /api/v1/friends (with online status from socket presence); block rules respected (no requests to/from blockers).",
+    "Implement DMs: Conversation/ConversationMember/DirectMessage, list conversations with last message + unread count, send message, read receipts (readAt), paginated history, message-permission settings honored, blocked users cannot DM.",
+    "Implement user discovery: GET /users/search (username or display name, respects privacy), public profile view with visibility rules, mutual friends where both permit, suggested users (non-friends with mutuals or recent shared rooms).",
+    "Implement notifications: Notification records created on friend request, acceptance, room invitation, DM (when recipient offline or per prefs), mention, room activity, moderator actions; GET /api/v1/notifications (paginated), PATCH /:id/read, POST /read-all; delete; preferences from UserSettings honored at creation time; socket notification:new event."
+    ,
+    "Implement presence: socket connect/disconnect updates online status, friend:request / friend:accepted / user:presence events, respects online-visibility privacy setting (hidden users show offline to non-friends).",
+    "Frontend pages: /friends (list, requests in/out, accept/reject/cancel, online badges, invite-to-room action), /messages (conversation list + thread, unread badges, send, read state), /notifications (list, read/unread, mark all read, delete), /profile/:username public view, dashboard fully wired (welcome, quick actions incl. Create Watch Party/Music Room/Hangout/Gaming Room, join by code, friends online, recent/active rooms, recommended public rooms, recent activity, notifications, pending friend requests — all from real API data).",
+    "Tests: friend request lifecycle (send/accept/reject/cancel/remove, duplicate request handling), block prevents request, notification created on friend request, DM send/read/unread count, search finds by username and display name, privacy-protected profile fields not exposed."
+  ],
+  "acceptance_criteria": [
+    "Social test suite passes",
+    "Two users: friend request appears as a live notification for the receiver; accept makes both appear in each other's friend lists with online status",
+    "DM conversation persists, unread badge clears on read",
+    "Dashboard shows zero placeholder/hardcoded data — every widget backed by an API call",
+    "Blocked user cannot send friend request or DM (4xx from server)"
+  ],
+  "verification": [
+    "npm run build",
+    "npm run test",
+    "npm run dev; Journey A manually end-to-end (register -> profile -> dashboard -> discover -> friend request -> join room)"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

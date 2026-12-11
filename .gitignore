@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+*.sqlite
+*.sqlite-journal
+coverage/
+.DS_Store
+*.log
+apps/web/playwright-report/
+apps/web/test-results/

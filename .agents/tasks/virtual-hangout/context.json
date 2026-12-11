@@ -1,0 +1,24 @@
+{
+  "project_type": "Greenfield npm-workspaces monorepo: React SPA frontend + Express/Socket.IO backend, being created from scratch on an empty repo",
+  "language": "TypeScript (strict) on both sides",
+  "build_system": "npm workspaces with apps/ and docs/ at root. No Docker, no Redis, no paid APIs. Root scripts created in FEAT-001: `npm run dev` (concurrently: server on PORT 4000, Vite on 5173), `npm run build` (server: tsc; web: tsc -b && vite build), `npm run test` (vitest run in each workspace), `npm run db:migrate` (prisma migrate deploy). Quirk: Prisma client must be regenerated after schema edits (`npx prisma generate`); SQLite DATABASE_URL is file: relative to apps/server/prisma.",
+  "test_framework": "Vitest + Supertest (apps/server, in-memory test SQLite DB per suite), Vitest + React Testing Library (apps/web, jsdom), Playwright (e2e smoke, config in apps/web)",
+  "build_command": "npm run build",
+  "test_command": "npm run test",
+  "verification_instructions": "1. `npm run build` at repo root must exit 0. 2. `npm run test` must pass all suites. 3. Start `npm run dev`, confirm backend health at http://localhost:4000/api/v1/health and web at http://localhost:5173. 4. For each feature, also run that feature's own verification array.",
+  "snapshot_or_generated_files": "apps/server/prisma/migrations/* (from `npx prisma migrate dev`), prisma client (generated, not committed), apps/web/dist (not committed), dev SQLite DB (not committed)",
+  "environment_constraints": "Apple Silicon Mac, 8 GB RAM — keep dev memory light; never leave orphan dev servers on :4000/:5173 (kill before starting new ones); no Docker/Redis/paid APIs; secrets only via .env (never committed); backend PORT 4000, Vite 5173; work directly on branch main in /Users/tanishakumari/game (no worktree, no parallel users)",
+  "contribution_requirements": "Server-side Zod validation + authorization checks on EVERY protected REST and socket operation; never trust client-supplied user IDs (derive from the authenticated token/socket); no fake success states; no TODO placeholders in core features; env vars for all secrets; no hardcoded mock data as permanent app data; sanitize rendered chat content (XSS); rate-limit auth and chat",
+  "key_patterns": "Express: routes -> validators (zod) -> controllers -> services (Prisma). Socket.IO: authenticated handshake (JWT), room membership checked per event, server-authoritative state for playback and games. Frontend: React Router pages, Zustand stores for client state, TanStack Query for server state, one services layer wrapping fetch + socket. Dark theme tokens from PRD section 5 palette (#080B14 bg, #7C5CFF primary, #00D4FF secondary, #FF4FA3 highlight, #F8FAFC text, #94A3B8 muted, #22C55E success, #EF4444 error).",
+  "relevant_files": [
+    "docs/PRD.md (authoritative spec — sections 27, 28, 29 list entities/endpoints/events)",
+    "package.json (root, FEAT-001)",
+    "apps/server/prisma/schema.prisma (all PRD section-27 entities, FEAT-001, extended only when needed)",
+    "apps/server/src/index.ts (Express + Socket.IO bootstrap)",
+    "apps/server/src/routes/*.ts (one router per domain)",
+    "apps/server/src/socket/*.ts (socket event registration per domain)",
+    "apps/server/src/validators/*.ts (zod schemas per domain)",
+    "apps/web/src/App shell and pages/ routes per PRD section 33"
+  ],
+  "directory_structure": "Root: package.json (workspaces apps/*), .env.example, README.md, docs/. apps/web: Vite React TS + Tailwind, src/{app,pages,components/{layout,navigation,rooms,video,music,chat,calls,games,social,notifications,settings},hooks,services,stores,context,types,utils}, public/. apps/server: src/{config,routes,controllers,services,middleware,database,socket,signaling,validators,utils}, index.ts, prisma/{schema.prisma,migrations}. .agents/tasks/virtual-hangout/: plan.md, task.json, context.json, features/FEAT-*.json (status updated as work completes)."
+}

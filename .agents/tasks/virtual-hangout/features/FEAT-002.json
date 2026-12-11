@@ -1,0 +1,31 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Rooms core (PRD sections 10, 21, 23): room CRUD and settings, membership and lifecycle (presence, host transfer, deterministic reassignment on host disconnect, removal, lock, close, reconnection, empty-room cleanup), invitations with codes/URLs/expiry/max-uses, Socket.IO room events with membership+permission checks, room UI, discovery page. Depends on FEAT-001.",
+  "status": "pending",
+  "steps": [
+    "Implement rooms service + REST per PRD section 28: POST/GET/GET :id/PATCH/DELETE /api/v1/rooms (create validates all section-10.1 settings incl. type, visibility, password hash, maxParticipants, feature toggles), POST /:roomId/join (enforces visibility, password, capacity, ban list, host approval for restricted rooms), POST /:roomId/leave, GET /:roomId/members, POST /:roomId/invitations. Host-only PATCH/DELETE verified server-side; room password never returned in GET.",
+    "Implement room lifecycle: RoomMember join/leave, host transfer (PATCH members role or explicit endpoint), deterministic host reassignment (earliest-joined remaining member with MEMBER role) on host socket disconnect, room locking, room closure, marking rooms ended when last member leaves (empty-room cleanup), reconnection re-attach (socket recovery window by userId).",
+    "Implement Socket.IO room events per PRD section 29 room block: room:join (validated, membership checked, joins socket room, emits room:state + room:member-joined), room:leave, room:state broadcast on change, room:member-updated, room:locked, room:closed. Every event: authenticated socket, membership verified, permissions enforced, sender identity from socket handshake, ack callbacks for errors.",
+    "Implement invitations service: unique code, expiry, max uses, revocation, server-side validation; invite URL /join/:code resolving to room join flow; private room details never returned to non-members.",
+    "Implement room participation service used by chat/games later: membership-role helper (isHost/isModerator/isMember) + can(permission) helper reading room settings.",
+    "Frontend: rooms listing/creation pages (all room types and settings from section 10.1), discovery page /discover with categories (Watch Parties, Music, Gaming, Hangouts, Study, Trending, Recently Created), room cards (name, type, host, participant count, privacy, description, join), filters (type, language, capacity, activity) and search — only public rooms discoverable.",
+    "Frontend room UI per section 10.3: top nav (title, privacy, participant count, invite, settings, leave), main stage placeholder (content added by later features), participant area (avatars, host/mod badges), collapsible side panel with tabs (Chat/Participants/Queue/Activities/Info — later features fill content), bottom toolbar (mic/camera/share/reactions/chat/activities/settings/leave), responsive desktop/tablet/mobile layouts per section 32.",
+    "Room settings page (host-only, gated server-side), participants page, invite dialog (copy link, access code, optional expiry/uses), join-by-code and join-with-password flows, route guard + member-only room page fetch.",
+    "Tests (server): room create/join public, private access denied without code, capacity enforced, unauthorized PATCH by non-host rejected (403), host transfer + reassignment on host disconnect (simulate socket disconnect), invitation expiry/max-uses, banned member cannot rejoin."
+  ],
+  "acceptance_criteria": [
+    "Supertest suite for rooms passes all listed cases",
+    "Two browser sessions: create room, copy invite link, second user joins, both see participant list update live",
+    "Non-host cannot modify or close a room (403 via API, UI hides controls)",
+    "Host disconnect triggers deterministic reassignment visible to remaining members",
+    "Private rooms never appear in discovery or in GET for non-members"
+  ],
+  "verification": [
+    "npm run build",
+    "npm run test",
+    "npm run dev and run journey C manually: invitation URL -> auth -> join -> room state received"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

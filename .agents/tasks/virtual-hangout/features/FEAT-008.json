@@ -1,0 +1,29 @@
+{
+  "id": "FEAT-008",
+  "type": "feat",
+  "description": "Complete automated test coverage per PRD section 35, Playwright e2e smoke, production build hardening, and all documentation per section 38. Depends on all prior features.",
+  "status": "pending",
+  "steps": [
+    "Audit test coverage against PRD section 35 checklist (auth, rooms, chat, playback, social, games, WebRTC, UI) and fill every gap so each listed case has an automated test.",
+    "Add Playwright config + e2e smoke specs (apps/web): register+login, create room, join room second context, chat round-trip, playback sync assertion. Document `npm run test:e2e` (requires dev servers; not run in the unit gate).",
+    "Harden production build: web code-splitting via lazy routes, vite preview works, server tsc clean, no console errors on main pages, API responses paginated where lists can grow (chat, messages, notifications, discovery, admin lists).",
+    "Write documentation per PRD section 38: README.md (root: overview, quick start, all scripts, URLs http://localhost:5173 + http://localhost:4000, env vars, troubleshooting), docs/architecture.md, docs/database.md (schema), docs/api.md (all endpoints with request/response shapes), docs/socket-events.md (every event + payload per section 29), docs/environment.md, docs/installation.md, docs/testing.md, docs/deployment.md (HTTPS, PostgreSQL switch, Redis adapter, TURN), docs/security.md, docs/external-services.md (integrations needing credentials and their labeled unavailable states).",
+    "Verify .env.example matches every env var actually read by the code; document dev-mode password reset (no email provider) truthfully.",
+    "Run the full gate: npm run build && npm run test both green; every PRD section-33 route reachable; every section-39 checklist item either demonstrably works or has a documented genuine external limitation."
+  ],
+  "acceptance_criteria": [
+    "`npm run build` exits 0 and `npm run test` fully green at repo root",
+    "Every section-35 listed test area has at least one automated passing test",
+    "All 11 section-38 documents exist under docs/ plus README.md",
+    "PRD section-33 route audit: every listed path renders (spot-check via dev server or Playwright)",
+    "No TODO/FIXME/placeholder markers in core feature code (grep audit of apps/*/src for 'TODO' returns none in core modules)"
+  ],
+  "verification": [
+    "npm run build",
+    "npm run test",
+    "npx playwright test (optional smoke, if browsers installed; otherwise documented)",
+    "ls docs/ shows all 11 documents; README quick start followed on a clean checkout works"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

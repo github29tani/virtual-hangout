@@ -1,0 +1,32 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Synchronized watch party, music room, shared queue, persistent chat, and shared link embedding (PRD sections 11, 12, 13, 17). Depends on FEAT-002 (rooms + socket core).",
+  "status": "pending",
+  "steps": [
+    "Implement PlaybackState service: server-authoritative play/pause/seek/source change with updatedAt-based position projection (position = currentTime + elapsed while playing), permission check (host or, when room settings allow participant playback control, any member), REST GET/PATCH /api/v1/rooms/:roomId/playback.",
+    "Implement Socket.IO playback events (playback:request-state -> playback:state, playback:play/pause/seek/source-changed with zod-validated payloads and acks). Joining users receive current state; drift correction on client seeks only when |local - server| > 1.5s; no repeated forced seeks.",
+    "Implement shared queue: QueueItem CRUD (add, remove, reorder, next, vote) with permissions per room settings, persisted in DB, broadcast playback:queue-updated; auto-advance to next item on source end (client reports ended, server verifies and advances).",
+    "Implement YouTube player component (IFrame API): play/pause/seek/volume/mute/fullscreen/progress, driven by server state, aligned on ready. Direct-URL HTML5 video player for accessible mp4/webm sources. Music-room mode reusing the same sync engine (title/artist fields when available). Unavailable/unsupported sources render a truthful error state — never claim support for DRM/subscription services.",
+    "Implement chat service + events: chat:message (validated, member-only, sender from socket, rate-limited, content sanitized before storage/render), chat:message-created, message delete (own message or moderator), chat:reaction, chat:typing, message types TEXT/SYSTEM/REACTION/ANNOUNCEMENT/LINK, paginated history GET /api/v1/rooms/:roomId/messages, DB persistence.",
+    "Implement chat UI: message list with avatars/timestamps, typing indicator, replies, mentions (@username), emoji picker, reactions, own-message delete, moderator delete, link messages, system messages, room-chat disable state.",
+    "Implement shared link viewing (section 17): share URL into room, render only embeddable sources (oEmbed-safe allowlist: YouTube, Vimeo, SoundCloud embeds), synchronized URL state via playback source-changed, informative fallback with 'open externally' for sites that refuse framing.",
+    "Frontend queue panel (list, add by URL, remove, reorder, vote, next) and music visualization/basic now-playing view (title, artwork when source provides it, listening status reactions).",
+    "Karaoke-adjacent music queue behavior can reuse this queue; karaoke itself lands in FEAT-005.",
+    "Tests: playback sync state projection (advance math), unauthorized playback attempt by non-permitted member rejected, queue add/remove/reorder/vote + persistence, chat message create/persist/delete, rate limit trips, non-member message attempt rejected, join-mid-playback state fetch."
+  ],
+  "acceptance_criteria": [
+    "Supertest + unit suite for playback/queue/chat passes",
+    "Two browsers in a watch party: host pauses, second player pauses within ~1s; seek syncs; both see queue updates live",
+    "A user joining mid-video receives current media + position and aligns",
+    "Chat history persists across reload; messages sanitized (script tag rendered as text)",
+    "Non-embeddable URL shows fallback instead of a broken iframe"
+  ],
+  "verification": [
+    "npm run build",
+    "npm run test",
+    "npm run dev; in two browser windows join one room, add a public YouTube video, and confirm synchronized play/pause/seek and chat round-trip"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

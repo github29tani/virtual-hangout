@@ -1,0 +1,441 @@
+// Virtual Hangout — Prisma schema (PRD section 27)
+// SQLite provider for local development; types chosen so the schema is
+// PostgreSQL-compatible (DATABASE_URL can be switched without redesign).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Enums ----------
+// SQLite has no native enums, so string fields with app-level validation
+// (Zod) are used. Values are PostgreSQL-enum-compatible.
+
+// User.role: USER | MODERATOR | ADMIN
+// User.status: ACTIVE | SUSPENDED | BANNED
+// Room.type: WATCH_PARTY | MUSIC | HANGOUT | GAMING | SCREEN_SHARE
+// Room.visibility: PUBLIC | PRIVATE
+// Room.status: ACTIVE | LOCKED | CLOSED
+// RoomMember.role: HOST | MODERATOR | MEMBER
+// RoomMember.status: ACTIVE | REMOVED | LEFT
+// Message.type: TEXT | SYSTEM | EMBED
+// Friendship.status: PENDING | ACCEPTED | REJECTED | CANCELLED
+// Notification.type: FRIEND_REQUEST | FRIEND_ACCEPTED | ROOM_INVITE | DM | MENTION | MODERATION
+// UserReport.status: OPEN | RESOLVED | DISMISSED
+// GameSession.status: LOBBY | ACTIVE | FINISHED | ABANDONED
+
+// ---------- Users & auth ----------
+
+model User {
+  id           String        @id @default(cuid())
+  username     String        @unique
+  email        String        @unique
+  passwordHash String
+  displayName  String
+  avatar       String?
+  role         String        @default("USER") // USER | MODERATOR | ADMIN
+  status       String        @default("ACTIVE") // ACTIVE | SUSPENDED | BANNED
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  lastSeenAt   DateTime      @default(now())
+
+  profile        UserProfile?
+  settings       UserSettings?
+  sessions       Session[]
+  passwordResets PasswordReset[]
+  roomsHosted    Room[]          @relation("RoomHost")
+  memberships    RoomMember[]
+  invitations    RoomInvitation[] @relation("InvitationCreator")
+  bans           RoomBan[]       @relation("RoomBannedUser")
+  messages       Message[]
+  reactions      MessageReaction[]
+  queueItems     QueueItem[]
+  friendshipsReq Friendship[]   @relation("FriendRequester")
+  friendshipsRec Friendship[]   @relation("FriendReceiver")
+  convMembers    ConversationMember[]
+  directMessages DirectMessage[]
+  notifications  Notification[]
+  gamePlayers    GamePlayer[]
+  polls          Poll[]
+  pollVotes      PollVote[]
+  blocksGiven    UserBlock[]     @relation("Blocker")
+  blocksReceived UserBlock[]     @relation("Blocked")
+  reportsFiled   UserReport[]    @relation("Reporter")
+  reportsAgainst UserReport[]    @relation("ReportedUser")
+  moderationLogs ModerationLog[] @relation("ModeratorAction")
+
+  @@index([username])
+  @@index([email])
+  @@index([status])
+}
+
+model UserProfile {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio        String?
+  status     String?  // free-text presence status
+  visibility String   @default("PUBLIC") // PUBLIC | FRIENDS | PRIVATE
+  favoriteActivities String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model UserSettings {
+  id                      String   @id @default(cuid())
+  userId                  String   @unique
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme                   String   @default("dark") // dark | light | system
+  privacy                 String   @default("default") // default | restricted | locked
+  notificationPreferences String   @default("{\"friendRequests\":true,\"roomInvites\":true,\"dms\":true,\"mentions\":true,\"moderation\":true}")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+model Session {
+  id               String    @id @default(cuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHash String    @unique
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([refreshTokenHash])
+  @@index([expiresAt])
+}
+
+model PasswordReset {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// ---------- Rooms ----------
+
+model Room {
+  id             String   @id @default(cuid())
+  name           String
+  description    String?
+  type           String   @default("HANGOUT") // WATCH_PARTY | MUSIC | HANGOUT | GAMING | SCREEN_SHARE
+  visibility     String   @default("PUBLIC") // PUBLIC | PRIVATE
+  passwordHash   String?  // set when password-protected
+  hostId         String
+  host           User     @relation("RoomHost", fields: [hostId], references: [id], onDelete: Cascade)
+  maxParticipants Int     @default(10)
+  status         String   @default("ACTIVE") // ACTIVE | LOCKED | CLOSED
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  members        RoomMember[]
+  invitations    RoomInvitation[]
+  bans           RoomBan[]
+  playback       PlaybackState?
+  queueItems     QueueItem[]
+  messages       Message[]
+  gameSessions   GameSession[]
+  polls          Poll[]
+
+  @@index([hostId])
+  @@index([status, visibility])
+}
+
+model RoomMember {
+  id       String   @id @default(cuid())
+  roomId   String
+  room     Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role     String   @default("MEMBER") // HOST | MODERATOR | MEMBER
+  status   String   @default("ACTIVE") // ACTIVE | REMOVED | LEFT
+  joinedAt DateTime @default(now())
+  leftAt   DateTime?
+  kickedAt DateTime?
+
+  @@unique([roomId, userId])
+  @@index([roomId, status])
+  @@index([userId])
+}
+
+model RoomInvitation {
+  id        String    @id @default(cuid())
+  roomId    String
+  room      Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  code      String    @unique
+  createdBy String
+  creator   User      @relation("InvitationCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  maxUses   Int       @default(1)
+  uses      Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([roomId])
+  @@index([code])
+}
+
+model RoomBan {
+  id        String   @id @default(cuid())
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation("RoomBannedUser", fields: [userId], references: [id], onDelete: Cascade)
+  reason    String?
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@unique([roomId, userId])
+  @@index([userId])
+}
+
+// ---------- Playback & queue ----------
+
+model PlaybackState {
+  id          String   @id @default(cuid())
+  roomId      String   @unique
+  room        Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  mediaUrl    String?
+  mediaType   String?  // youtube | direct-video | direct-audio
+  title       String?
+  currentTime Float    @default(0)
+  isPlaying   Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+}
+
+model QueueItem {
+  id        String   @id @default(cuid())
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  mediaUrl  String
+  mediaType String
+  title     String?
+  position  Int
+  addedBy   String
+  adder     User     @relation(fields: [addedBy], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([roomId, position])
+  @@index([roomId])
+}
+
+// ---------- Chat ----------
+
+model Message {
+  id          String    @id @default(cuid())
+  senderId    String
+  sender      User      @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  roomId      String?
+  room        Room?     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  recipientId String?
+  content     String
+  type        String    @default("TEXT") // TEXT | SYSTEM | EMBED
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
+  reactions   MessageReaction[]
+
+  @@index([roomId, createdAt])
+  @@index([senderId])
+  @@index([recipientId])
+}
+
+model MessageReaction {
+  id        String   @id @default(cuid())
+  messageId String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emoji     String
+  createdAt DateTime @default(now())
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+}
+
+// ---------- Social ----------
+
+model Friendship {
+  id          String   @id @default(cuid())
+  requesterId String
+  requester   User     @relation("FriendRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  receiverId  String
+  receiver    User     @relation("FriendReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  status      String   @default("PENDING") // PENDING | ACCEPTED | REJECTED | CANCELLED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([requesterId, receiverId])
+  @@index([receiverId, status])
+}
+
+model Conversation {
+  id        String              @id @default(cuid())
+  createdAt DateTime            @default(now())
+  members   ConversationMember[]
+  messages  DirectMessage[]
+
+  @@index([createdAt])
+}
+
+model ConversationMember {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastReadAt     DateTime     @default(now())
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+model DirectMessage {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  content        String
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // FRIEND_REQUEST | FRIEND_ACCEPTED | ROOM_INVITE | DM | MENTION | MODERATION
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+}
+
+// ---------- Games & activities ----------
+
+model GameSession {
+  id          String       @id @default(cuid())
+  roomId      String
+  room        Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  gameType    String // TIC_TAC_TOE | CONNECT_FOUR | RPS | WORD_GUESS | TRIVIA | DRAW_GUESS
+  status      String       @default("LOBBY") // LOBBY | ACTIVE | FINISHED | ABANDONED
+  state       String // JSON game state, authoritative server-side
+  winnerId    String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  players     GamePlayer[]
+
+  @@index([roomId, status])
+}
+
+model GamePlayer {
+  id            String      @id @default(cuid())
+  gameSessionId String
+  gameSession   GameSession @relation(fields: [gameSessionId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score         Int         @default(0)
+  joinedAt      DateTime    @default(now())
+
+  @@unique([gameSessionId, userId])
+  @@index([userId])
+}
+
+model Poll {
+  id        String       @id @default(cuid())
+  roomId    String
+  room      Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  question  String
+  status    String       @default("OPEN") // OPEN | CLOSED
+  createdBy String
+  creator   User         @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+  options   PollOption[]
+
+  @@index([roomId, status])
+}
+
+model PollOption {
+  id       String     @id @default(cuid())
+  pollId   String
+  poll     Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  text     String
+  position Int        @default(0)
+  votes    PollVote[]
+
+  @@index([pollId])
+}
+
+model PollVote {
+  id           String     @id @default(cuid())
+  pollOptionId String
+  pollOption   PollOption @relation(fields: [pollOptionId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([pollOptionId, userId])
+  @@index([userId])
+}
+
+// ---------- Safety & moderation ----------
+
+model UserBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model UserReport {
+  id             String   @id @default(cuid())
+  reporterId     String
+  reporter       User     @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUserId String
+  reportedUser   User     @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  reason         String
+  details        String?
+  status         String   @default("OPEN") // OPEN | RESOLVED | DISMISSED
+  resolution     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([status])
+  @@index([reportedUserId])
+}
+
+model ModerationLog {
+  id          String   @id @default(cuid())
+  moderatorId String
+  moderator   User     @relation("ModeratorAction", fields: [moderatorId], references: [id], onDelete: Cascade)
+  action      String
+  targetId    String?
+  targetType  String?  // user | room | message
+  reason      String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([moderatorId])
+}

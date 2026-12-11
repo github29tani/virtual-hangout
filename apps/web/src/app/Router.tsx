@@ -1,0 +1,103 @@
+import { Suspense, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ToastProvider } from '../components/layout/Toast.tsx';
+import { ErrorBoundary } from '../components/layout/ErrorBoundary.tsx';
+import { Skeleton } from '../components/layout/Skeleton.tsx';
+import { TopNav } from '../components/navigation/TopNav.tsx';
+import { useAuthStore } from '../stores/authStore.ts';
+
+// Pages
+import { Landing } from '../pages/Landing.tsx';
+import { Login } from '../pages/Login.tsx';
+import { Register } from '../pages/Register.tsx';
+import { ForgotPassword } from '../pages/ForgotPassword.tsx';
+import { ResetPassword } from '../pages/ResetPassword.tsx';
+import { Dashboard } from '../pages/Dashboard.tsx';
+import { NotFound } from '../pages/NotFound.tsx';
+import { Privacy } from '../pages/Privacy.tsx';
+import { Terms } from '../pages/Terms.tsx';
+import { CommunityGuidelines } from '../pages/CommunityGuidelines.tsx';
+import { Features } from '../pages/Features.tsx';
+import { About } from '../pages/About.tsx';
+import { Discover } from '../pages/Discover.tsx';
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 1000 * 60, retry: 1 } },
+});
+
+function PageLoader() {
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-16 space-y-4">
+      <Skeleton className="h-8 w-48 mb-6" />
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-5/6" />
+      <Skeleton className="h-4 w-4/6" />
+    </div>
+  );
+}
+
+function RequireAuth({ children }: { children: React.ReactNode }) {
+  const { user, hydrated } = useAuthStore();
+  const location = useLocation();
+  if (!hydrated) return <PageLoader />;
+  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  return <>{children}</>;
+}
+
+function HydrationGate({ children }: { children: React.ReactNode }) {
+  const { hydrate, hydrated } = useAuthStore();
+  useEffect(() => {
+    if (!hydrated) void hydrate();
+  }, [hydrate, hydrated]);
+  return <>{children}</>;
+}
+
+export function AppRouter() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <BrowserRouter>
+          <HydrationGate>
+            <ErrorBoundary>
+              <TopNav />
+              <main>
+                <Suspense fallback={<PageLoader />}>
+                  <Routes>
+                    {/* Public */}
+                    <Route path="/" element={<Landing />} />
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/register" element={<Register />} />
+                    <Route path="/forgot-password" element={<ForgotPassword />} />
+                    <Route path="/reset-password" element={<ResetPassword />} />
+                    <Route path="/features" element={<Features />} />
+                    <Route path="/about" element={<About />} />
+                    <Route path="/terms" element={<Terms />} />
+                    <Route path="/privacy" element={<Privacy />} />
+                    <Route path="/community-guidelines" element={<CommunityGuidelines />} />
+                    <Route path="/discover" element={<Discover />} />
+
+                    {/* Auth-required */}
+                    <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
+
+                    {/* Stubs for routes implemented in later FEATs */}
+                    <Route path="/rooms/*" element={<RequireAuth><PageLoader /></RequireAuth>} />
+                    <Route path="/profile/:username" element={<PageLoader />} />
+                    <Route path="/profile/edit" element={<RequireAuth><PageLoader /></RequireAuth>} />
+                    <Route path="/friends" element={<RequireAuth><PageLoader /></RequireAuth>} />
+                    <Route path="/messages" element={<RequireAuth><PageLoader /></RequireAuth>} />
+                    <Route path="/notifications" element={<RequireAuth><PageLoader /></RequireAuth>} />
+                    <Route path="/settings" element={<RequireAuth><PageLoader /></RequireAuth>} />
+                    <Route path="/admin/*" element={<RequireAuth><PageLoader /></RequireAuth>} />
+
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </Suspense>
+              </main>
+            </ErrorBoundary>
+          </HydrationGate>
+        </BrowserRouter>
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+}
