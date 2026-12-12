@@ -27,7 +27,12 @@ export async function authenticate(req: AuthedRequest, _res: Response, next: Nex
       header?.startsWith('Bearer ') ? header.slice(7) : (req.cookies?.[ACCESS_COOKIE] as string | undefined);
     if (!token) throw HttpError.unauthorized();
 
-    const payload = verifyAccessToken(token);
+    let payload: ReturnType<typeof verifyAccessToken>;
+    try {
+      payload = verifyAccessToken(token);
+    } catch {
+      throw HttpError.unauthorized('Invalid or expired token');
+    }
     const user = await prisma.user.findUnique({ where: { id: payload.sub } });
     if (!user) throw HttpError.unauthorized('Account no longer exists');
     if (user.status !== 'ACTIVE') throw HttpError.forbidden(`Account is ${user.status.toLowerCase()}`);
