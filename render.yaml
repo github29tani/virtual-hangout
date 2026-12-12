@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     buildCommand: npm install && npm run build
-    startCommand: cd apps/server && npx prisma migrate deploy && node dist/index.js
+    startCommand: cd apps/server && npx prisma migrate deploy && npx tsx src/database/seed.ts && node dist/index.js
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
@@ -14,9 +14,9 @@ services:
       - key: JWT_REFRESH_SECRET
         generateValue: true
       - key: CLIENT_URL
-        value: https://virtual-hangout.onrender.com
+        value: https://virtual-hangout-n03m.onrender.com,https://virtual-hangout-app.netlify.app
       - key: DATABASE_URL
-        value: file:./prod.db
+        value: postgresql://postgres.nzjeqnwzlpjdzjqeqtfl:[YOUR-PASSWORD]@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require
       - key: ADMIN_USERNAME
         value: admin
       - key: ADMIN_EMAIL

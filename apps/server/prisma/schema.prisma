@@ -1,13 +1,13 @@
 // Virtual Hangout — Prisma schema (PRD section 27)
-// SQLite provider for local development; types chosen so the schema is
-// PostgreSQL-compatible (DATABASE_URL can be switched without redesign).
+// PostgreSQL (Supabase). For local dev, point DATABASE_URL at a local
+// Postgres or the same Supabase database.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
