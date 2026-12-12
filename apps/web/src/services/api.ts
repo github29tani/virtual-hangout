@@ -1,6 +1,6 @@
 import type { ApiResponse, User, Room, RoomMember, RoomInvitation } from '../types/api.ts';
 
-const BASE_URL = '/api/v1';
+const BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
 class ApiError extends Error {
   code: string;

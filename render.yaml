@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: virtual-hangout
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: cd apps/server && npx prisma migrate deploy && node dist/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        value: https://virtual-hangout.onrender.com
+      - key: DATABASE_URL
+        value: file:./prod.db
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_EMAIL
+        value: admin@example.com
+      - key: ADMIN_PASSWORD
+        generateValue: true
