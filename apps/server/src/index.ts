@@ -8,6 +8,7 @@ async function main(): Promise<void> {
   const app = createApp();
   const server = http.createServer(app);
   const io = createSocketServer(server);
+  app.set('io', io);
 
   server.listen(env.port, () => {
     // eslint-disable-next-line no-console

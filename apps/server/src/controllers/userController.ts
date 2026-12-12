@@ -77,6 +77,41 @@ export async function deleteMe(req: Request, res: Response, next: NextFunction):
   }
 }
 
+export async function getMyRooms(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const authed = (req as AuthedRequest).user!;
+    const memberships = await prisma.roomMember.findMany({
+      where: { userId: authed.id, status: 'ACTIVE' },
+      include: {
+        room: {
+          select: {
+            id: true,
+            name: true,
+            type: true,
+            status: true,
+            hostId: true,
+            maxParticipants: true,
+            _count: { select: { members: { where: { status: 'ACTIVE' } } } },
+          },
+        },
+      },
+      orderBy: { joinedAt: 'desc' },
+    });
+    ok(res, {
+      rooms: memberships
+        .filter((m) => m.room.status !== 'CLOSED')
+        .map((m) => ({
+          ...m.room,
+          memberCount: m.room._count.members,
+          myRole: m.role,
+          joinedAt: m.joinedAt,
+        })),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function getMeFull(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const authed = (req as AuthedRequest).user!;

@@ -2,7 +2,7 @@
   "name": "virtual-hangout",
   "version": "0.1.0",
   "private": true,
-  "description": "Virtual Hangout — social watch party & real-time entertainment platform",
+  "description": "Virtual Hangout \u2014 social watch party & real-time entertainment platform",
   "workspaces": [
     "apps/*"
   ],
@@ -12,9 +12,11 @@
     "test": "npm run test --workspace apps/server && npm run test --workspace apps/web",
     "db:migrate": "npm run db:migrate --workspace apps/server",
     "db:seed": "npm run db:seed --workspace apps/server",
-    "lint": "npm run lint --workspaces --if-present"
+    "lint": "npm run lint --workspaces --if-present",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "concurrently": "^9.1.2",
     "typescript": "^5.7.3"
   },

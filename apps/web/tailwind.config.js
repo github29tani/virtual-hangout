@@ -6,23 +6,23 @@ export default {
     extend: {
       colors: {
         bg: {
-          base: '#080B14',
-          secondary: '#101625',
+          base: 'rgb(var(--vh-bg-base) / <alpha-value>)',
+          secondary: 'rgb(var(--vh-bg-secondary) / <alpha-value>)',
         },
-        card: '#151D30',
+        card: 'rgb(var(--vh-card) / <alpha-value>)',
         primary: {
-          DEFAULT: '#7C5CFF',
-          soft: '#9D85FF',
+          DEFAULT: 'rgb(var(--vh-primary) / <alpha-value>)',
+          soft: 'rgb(var(--vh-primary-soft) / <alpha-value>)',
         },
-        secondary: '#00D4FF',
-        highlight: '#FF4FA3',
+        secondary: 'rgb(var(--vh-secondary) / <alpha-value>)',
+        highlight: 'rgb(var(--vh-highlight) / <alpha-value>)',
         text: {
-          main: '#F8FAFC',
-          muted: '#94A3B8',
+          main: 'rgb(var(--vh-text-main) / <alpha-value>)',
+          muted: 'rgb(var(--vh-text-muted) / <alpha-value>)',
         },
-        success: '#22C55E',
-        error: '#EF4444',
-        warning: '#F59E0B',
+        success: 'rgb(var(--vh-success) / <alpha-value>)',
+        error: 'rgb(var(--vh-error) / <alpha-value>)',
+        warning: 'rgb(var(--vh-warning) / <alpha-value>)',
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],

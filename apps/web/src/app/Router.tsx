@@ -22,9 +22,17 @@ import { Features } from '../pages/Features.tsx';
 import { About } from '../pages/About.tsx';
 import { Discover } from '../pages/Discover.tsx';
 import { CreateRoom } from '../pages/CreateRoom.tsx';
-import { RoomPage } from '../pages/RoomPage.tsx';
+import RoomPage from '../pages/RoomPage.tsx';
 import { RoomSettings } from '../pages/RoomSettings.tsx';
 import { JoinRoom } from '../pages/JoinRoom.tsx';
+import { Rooms } from '../pages/Rooms.tsx';
+import { Profile } from '../pages/Profile.tsx';
+import { ProfileEdit } from '../pages/ProfileEdit.tsx';
+import { Friends } from '../pages/Friends.tsx';
+import { Messages } from '../pages/Messages.tsx';
+import { Notifications } from '../pages/Notifications.tsx';
+import { Settings } from '../pages/Settings.tsx';
+import { Admin } from '../pages/Admin.tsx';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 1000 * 60, retry: 1 } },
@@ -50,10 +58,14 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 }
 
 function HydrationGate({ children }: { children: React.ReactNode }) {
-  const { hydrate, hydrated } = useAuthStore();
+  const { hydrate, hydrated, user } = useAuthStore();
   useEffect(() => {
     if (!hydrated) void hydrate();
   }, [hydrate, hydrated]);
+  useEffect(() => {
+    const theme = user?.settings?.theme ?? 'dark';
+    document.documentElement.classList.toggle('light', theme === 'light');
+  }, [user?.settings?.theme, hydrated]);
   return <>{children}</>;
 }
 
@@ -92,14 +104,15 @@ export function AppRouter() {
                     <Route path="/rooms/:roomId/settings" element={<RequireAuth><RoomSettings /></RequireAuth>} />
                     <Route path="/rooms/:roomId" element={<RequireAuth><RoomPage /></RequireAuth>} />
 
-                    {/* Stubs for routes implemented in later FEATs */}
-                    <Route path="/profile/:username" element={<PageLoader />} />
-                    <Route path="/profile/edit" element={<RequireAuth><PageLoader /></RequireAuth>} />
-                    <Route path="/friends" element={<RequireAuth><PageLoader /></RequireAuth>} />
-                    <Route path="/messages" element={<RequireAuth><PageLoader /></RequireAuth>} />
-                    <Route path="/notifications" element={<RequireAuth><PageLoader /></RequireAuth>} />
-                    <Route path="/settings" element={<RequireAuth><PageLoader /></RequireAuth>} />
-                    <Route path="/admin/*" element={<RequireAuth><PageLoader /></RequireAuth>} />
+                    {/* Social & account */}
+                    <Route path="/profile/:username" element={<Profile />} />
+                    <Route path="/profile/edit" element={<RequireAuth><ProfileEdit /></RequireAuth>} />
+                    <Route path="/friends" element={<RequireAuth><Friends /></RequireAuth>} />
+                    <Route path="/messages" element={<RequireAuth><Messages /></RequireAuth>} />
+                    <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
+                    <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
+                    <Route path="/rooms" element={<RequireAuth><Rooms /></RequireAuth>} />
+                    <Route path="/admin/*" element={<RequireAuth><Admin /></RequireAuth>} />
 
                     <Route path="*" element={<NotFound />} />
                   </Routes>

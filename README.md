@@ -26,5 +26,25 @@ npm run dev                  # server on :4000, web on :5173
 | `npm run test` | Run all Vitest suites (server: Supertest, web: RTL) |
 | `npm run db:migrate` | `prisma migrate deploy` |
 | `npm run lint` | Lint workspaces |
+| `npm run test:e2e` | Optional Playwright smoke (needs `npx playwright install` + dev servers) |
 
-See `docs/PRD.md` for the full product specification.
+## Documentation
+
+- `docs/PRD.md` — full product specification
+- `docs/architecture.md` — system architecture
+- `docs/database-schema.md` — Prisma schema walkthrough
+- `docs/api.md` — REST API reference
+- `docs/socket-events.md` — Socket.IO event catalog
+- `docs/environment.md` — environment variables
+- `docs/installation.md` — detailed local install
+- `docs/testing.md` — test suite guide
+- `docs/deployment.md` — production deployment
+- `docs/security.md` — security notes
+- `docs/external-services.md` — integrations & credentials
+
+## Troubleshooting
+
+- **Port in use**: change `PORT` (server) or Vite's port in `apps/web/vite.config.ts`.
+- **DB issues**: `rm apps/server/prisma/dev.db*` then `npm run db:migrate`.
+- **Password reset without email**: set `NODE_ENV=development`; the reset token is returned in the API response (`devMode`).
+- **WebRTC fails behind NAT**: configure `TURN_URL`/`TURN_USERNAME`/`TURN_CREDENTIAL` (see `docs/external-services.md`).

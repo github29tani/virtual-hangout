@@ -85,3 +85,128 @@ export interface RoomState {
   members: RoomMember[];
 }
 
+// ─── Social ───────────────────────────────────────────────────────────────────
+export interface FriendEntry {
+  id: string;
+  friend: Pick<User, 'id' | 'username' | 'displayName' | 'avatar' | 'lastSeenAt'>;
+  since: string;
+}
+
+export interface FriendRequest {
+  id: string;
+  status: string;
+  createdAt: string;
+  requester?: Pick<User, 'id' | 'username' | 'displayName' | 'avatar'>;
+  receiver?: Pick<User, 'id' | 'username' | 'displayName' | 'avatar'>;
+}
+
+export interface Conversation {
+  id: string;
+  members: Array<{ user: Pick<User, 'id' | 'username' | 'displayName' | 'avatar'> }>;
+  lastMessage: DirectMessage | null;
+  unreadCount: number;
+  updatedAt: string;
+}
+
+export interface DirectMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  content: string;
+  readAt: string | null;
+  createdAt: string;
+  sender?: Pick<User, 'id' | 'username' | 'displayName' | 'avatar'>;
+}
+
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  link: string | null;
+  relatedId: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface UserBlock {
+  id: string;
+  blockedId: string;
+  blocked: Pick<User, 'id' | 'username' | 'displayName' | 'avatar'>;
+}
+
+// ─── Polls ────────────────────────────────────────────────────────────────────
+export interface PollOption {
+  id: string;
+  text: string;
+  position: number;
+  votes: number;
+}
+
+export interface Poll {
+  id: string;
+  roomId: string;
+  question: string;
+  status: 'OPEN' | 'CLOSED';
+  createdBy: string;
+  createdAt: string;
+  options: PollOption[];
+  totalVotes: number;
+  myVoteOptionId: string | null;
+}
+
+// ─── Admin ────────────────────────────────────────────────────────────────────
+export interface AdminStats {
+  users: number;
+  activeUsers: number;
+  rooms: number;
+  activeRooms: number;
+  messages: number;
+  pendingReports: number;
+  suspended: number;
+}
+
+export interface AdminUser {
+  id: string;
+  username: string;
+  displayName: string;
+  email: string;
+  role: string;
+  status: string;
+  avatar: string | null;
+  createdAt: string;
+}
+
+export interface AdminReport {
+  id: string;
+  reason: string;
+  description: string | null;
+  status: string;
+  notes: string | null;
+  createdAt: string;
+  reporter?: { id: string; username: string; displayName: string };
+  reportedUser?: { id: string; username: string; displayName: string } | null;
+}
+
+export interface AuditLog {
+  id: string;
+  moderatorId: string;
+  action: string;
+  targetId: string | null;
+  reason: string | null;
+  createdAt: string;
+  moderator?: { id: string; username: string; displayName: string };
+}
+
+export interface MyRoom {
+  id: string;
+  name: string;
+  type: RoomType;
+  status: RoomStatus;
+  hostId: string;
+  maxParticipants: number;
+  memberCount: number;
+  myRole: MemberRole;
+  joinedAt: string;
+}
+

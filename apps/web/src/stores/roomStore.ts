@@ -8,6 +8,7 @@ interface RoomStoreState {
 
   setCurrentRoom: (room: Room | null) => void;
   setRoomState: (state: RoomState) => void;
+  setMembers: (members: RoomMember[]) => void;
   addMember: (user: RoomMember['user']) => void;
   removeMember: (userId: string) => void;
   updateHostId: (newHostId: string) => void;
@@ -25,6 +26,7 @@ export const useRoomStore = create<RoomStoreState>((set) => ({
       roomState: state,
       members: state.members,
     }),
+  setMembers: (members) => set({ members }),
   addMember: (user) =>
     set((s) => {
       if (s.members.some((m) => m.userId === user.id)) return s;

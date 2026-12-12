@@ -1,38 +1,32 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  Crown,
-  Shield,
-  Users,
-  Share2,
-  Settings,
-  LogOut,
-  Lock,
-  Globe,
-  Video,
-  Music,
-  Gamepad2,
-  Monitor,
-  MessageSquare,
-  X,
-  Copy,
-  Check,
+  Crown, Shield, Users, Share2, Settings, LogOut,
+  Lock, Globe, Video, Music, Gamepad2, Monitor,
+  MessageSquare, X, Copy, Check, ListVideo,
+  BarChart3, Dices,
 } from 'lucide-react';
 import { getRoom, getRoomMembers, leaveRoom, createInvitation } from '../services/api.ts';
 import { useAuthStore } from '../stores/authStore.ts';
 import { useRoomStore } from '../stores/roomStore.ts';
 import {
   connectSocket,
-  socketJoinRoom,
-  socketLeaveRoom,
-  onRoomState,
-  onRoomMemberJoined,
-  onRoomMemberLeft,
-  onRoomClosed,
-  onRoomHostReassigned,
+  socketJoinRoom, socketLeaveRoom,
+  onRoomState, onRoomMemberJoined, onRoomMemberLeft,
+  onRoomClosed, onRoomHostReassigned,
 } from '../services/socket.ts';
 import { Skeleton } from '../components/layout/Skeleton.tsx';
+import { ChatPanel } from '../components/chat/ChatPanel.tsx';
+import { VideoPlayer } from '../components/video/VideoPlayer.tsx';
+import { QueuePanel } from '../components/rooms/QueuePanel.tsx';
+import { GamePanel } from '../components/games/GamePanel.tsx';
+import { MediaControls } from '../components/calls/MediaControls.tsx';
+import { PollPanel } from '../components/rooms/PollPanel.tsx';
+import { ActivityPanel } from '../components/rooms/ActivityPanel.tsx';
+import { ParticipantsPanel } from '../components/rooms/ParticipantsPanel.tsx';
 import type { Room, RoomMember } from '../types/api.ts';
+
+type PanelTab = 'chat' | 'participants' | 'queue' | 'games' | 'polls' | 'activities' | 'info';
 
 const ROOM_TYPE_ICONS: Record<Room['type'], React.ReactNode> = {
   WATCH_PARTY: <Video size={14} />,
@@ -43,178 +37,59 @@ const ROOM_TYPE_ICONS: Record<Room['type'], React.ReactNode> = {
 };
 
 function MemberAvatar({ member, isHost }: { member: RoomMember; isHost: boolean }) {
-  const initials = member.user.displayName
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
-
+  const initials = member.user.displayName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase();
   return (
     <div className="flex flex-col items-center gap-1">
       <div className="relative">
         <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-sm font-semibold text-primary overflow-hidden">
           {member.user.avatar ? (
             <img src={member.user.avatar} alt={member.user.displayName} className="w-full h-full object-cover" />
-          ) : (
-            initials
-          )}
+          ) : initials}
         </div>
-        {isHost && (
-          <span className="absolute -top-1 -right-1 text-warning" title="Host">
-            <Crown size={12} />
-          </span>
-        )}
-        {!isHost && member.role === 'MODERATOR' && (
-          <span className="absolute -top-1 -right-1 text-primary" title="Moderator">
-            <Shield size={12} />
-          </span>
-        )}
+        {isHost && <span className="absolute -top-1 -right-1 text-yellow-400"><Crown size={12} /></span>}
+        {!isHost && member.role === 'MODERATOR' && <span className="absolute -top-1 -right-1 text-primary"><Shield size={12} /></span>}
       </div>
-      <span className="text-xs text-text-muted max-w-[48px] truncate text-center">
-        {member.user.displayName}
-      </span>
+      <span className="text-xs text-text-muted max-w-[48px] truncate">{member.user.displayName}</span>
     </div>
   );
 }
 
-function InviteDialog({
-  roomId,
-  onClose,
-}: {
-  roomId: string;
-  onClose: () => void;
-}) {
-  const [invitation, setInvitation] = useState<{ code: string; url: string } | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  async function generate() {
-    setLoading(true);
-    setError(null);
-    try {
-      const { invitation: inv } = await createInvitation(roomId, { expiresInHours: 24, maxUses: 10 });
-      setInvitation({ code: inv.code, url: `${window.location.origin}/join/${inv.code}` });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create invitation');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function copyLink() {
-    if (!invitation) return;
-    await navigator.clipboard.writeText(invitation.url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-
-  useEffect(() => { void generate(); }, []);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-      <div
-        className="w-full max-w-md rounded-2xl bg-bg-secondary border border-white/10 p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-bold text-lg">Invite People</h2>
-          <button onClick={onClose} className="text-text-muted hover:text-text-main transition-colors">
-            <X size={20} />
-          </button>
-        </div>
-
-        {error && (
-          <div className="text-sm text-error mb-3">{error}</div>
-        )}
-
-        {loading ? (
-          <Skeleton className="h-10 w-full rounded-lg" />
-        ) : invitation ? (
-          <div className="space-y-3">
-            <div>
-              <label className="text-xs text-text-muted block mb-1">Invite Link (expires in 24 hours)</label>
-              <div className="flex gap-2">
-                <input
-                  readOnly
-                  value={invitation.url}
-                  className="flex-1 rounded-lg border border-white/10 bg-card px-3 py-2 text-sm text-text-main text-ellipsis overflow-hidden focus:outline-none"
-                />
-                <button
-                  onClick={copyLink}
-                  className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary-soft transition-colors"
-                >
-                  {copied ? <Check size={15} /> : <Copy size={15} />}
-                  {copied ? 'Copied!' : 'Copy'}
-                </button>
-              </div>
-            </div>
-            <div>
-              <label className="text-xs text-text-muted block mb-1">Access Code</label>
-              <div className="rounded-lg border border-white/10 bg-card px-3 py-2 font-mono text-lg tracking-widest text-center">
-                {invitation.code}
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-type PanelTab = 'chat' | 'participants' | 'queue' | 'activities' | 'info';
-
-export function RoomPage() {
+export default function RoomPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  const { currentRoom, members, setCurrentRoom, setRoomState, addMember, removeMember, updateHostId, clearRoom } =
-    useRoomStore();
-
+  const { setCurrentRoom, setRoomState, setMembers, addMember, removeMember, updateHostId, members, currentRoom } = useRoomStore();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<PanelTab>('chat');
   const [panelOpen, setPanelOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState<PanelTab>('participants');
   const [showInvite, setShowInvite] = useState(false);
+  const [inviteCode, setInviteCode] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [playbackState, setPlaybackState] = useState<any>(null);
 
   const isHost = currentRoom?.hostId === user?.id;
+  const myMember = members.find((m) => m.userId === user?.id);
+  const myRole = myMember?.role ?? null;
+  const isMod = isHost || myRole === 'MODERATOR';
+  const canControlPlayback = isHost || myRole === 'MODERATOR' || (currentRoom as any)?.allowParticipantPlaybackControl === true;
 
-  const handleLeave = useCallback(async () => {
-    if (!roomId) return;
-    try {
-      await socketLeaveRoom(roomId);
-      await leaveRoom(roomId);
-    } catch {
-      // Best-effort
-    }
-    clearRoom();
-    navigate('/discover');
-  }, [roomId, clearRoom, navigate]);
-
+  // Load room, join socket
   useEffect(() => {
-    if (!roomId || !user) return;
-
+    if (!user || !roomId) return;
     let mounted = true;
 
     async function init() {
       try {
-        // Load room data
         const { room } = await getRoom(roomId!);
         if (!mounted) return;
         setCurrentRoom(room);
 
-        // Join via REST (creates/reactivates membership)
-        // Socket join happens after
         connectSocket();
-
         const result = await socketJoinRoom(roomId!, undefined);
         if (!mounted) return;
-        if (!result.ok) {
-          setError(result.error);
-        }
+        if (!result.ok) { setError(result.error); return; }
 
-        // Also fetch REST members as fallback
         const { members: m } = await getRoomMembers(roomId!);
         if (!mounted) return;
         setRoomState({
@@ -227,6 +102,12 @@ export function RoomPage() {
           maxParticipants: room.maxParticipants,
           members: m,
         });
+
+        // Fetch playback state
+        const pbRes = await fetch(`/api/v1/rooms/${roomId}/playback`, { credentials: 'include' });
+        const pbData = await pbRes.json();
+        if (mounted && pbData.success) setPlaybackState(pbData.data);
+
       } catch (err) {
         if (mounted) setError(err instanceof Error ? err.message : 'Failed to load room');
       } finally {
@@ -236,40 +117,59 @@ export function RoomPage() {
 
     void init();
 
-    // Socket event listeners
     const unsubs = [
-      onRoomState((state) => {
-        if (!mounted) return;
-        setRoomState(state);
-      }),
-      onRoomMemberJoined(({ user: joinedUser }) => {
-        if (!mounted) return;
-        addMember(joinedUser);
-      }),
-      onRoomMemberLeft(({ userId }) => {
-        if (!mounted) return;
-        removeMember(userId);
-      }),
-      onRoomClosed(() => {
-        if (!mounted) return;
-        navigate('/discover');
-      }),
-      onRoomHostReassigned(({ newHostId }) => {
-        if (!mounted) return;
-        updateHostId(newHostId);
-      }),
+      onRoomState((state) => { if (mounted) setRoomState(state); }),
+      onRoomMemberJoined(({ user: u }) => { if (mounted) addMember(u); }),
+      onRoomMemberLeft(({ userId }) => { if (mounted) removeMember(userId); }),
+      onRoomClosed(() => { if (mounted) navigate('/discover'); }),
+      onRoomHostReassigned(({ newHostId }) => { if (mounted) updateHostId(newHostId); }),
     ];
 
     return () => {
       mounted = false;
       unsubs.forEach((u) => u());
+      socketLeaveRoom(roomId!).catch(() => {});
     };
   }, [roomId, user]);
+
+  const handleLeave = async () => {
+    try {
+      await leaveRoom(roomId!);
+      await socketLeaveRoom(roomId!);
+    } finally {
+      navigate('/dashboard');
+    }
+  };
+
+  const handleInvite = async () => {
+    setShowInvite(true);
+    if (!inviteCode) {
+      const res = await createInvitation(roomId!, {});
+      setInviteCode(res.invitation?.code ?? '');
+    }
+  };
+
+  const copyInvite = () => {
+    const url = `${window.location.origin}/join/${inviteCode}`;
+    navigator.clipboard.writeText(url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const TABS: Array<{ id: PanelTab; label: string; icon: React.ReactNode }> = [
+    { id: 'chat', label: 'Chat', icon: <MessageSquare size={15} /> },
+    { id: 'participants', label: 'People', icon: <Users size={15} /> },
+    { id: 'queue', label: 'Queue', icon: <ListVideo size={15} /> },
+    { id: 'games', label: 'Games', icon: <Gamepad2 size={15} /> },
+    { id: 'polls', label: 'Polls', icon: <BarChart3 size={15} /> },
+    { id: 'activities', label: 'Activities', icon: <Dices size={15} /> },
+    { id: 'info', label: 'Info', icon: <Globe size={15} /> },
+  ];
 
   if (loading) {
     return (
       <div className="flex flex-col h-[calc(100vh-56px)]">
-        <div className="border-b border-white/10 bg-bg-secondary px-4 py-3 flex items-center gap-3">
+        <div className="border-b border-white/10 bg-bg-secondary px-4 py-3">
           <Skeleton className="h-5 w-48" />
         </div>
         <div className="flex-1 flex items-center justify-center">
@@ -283,55 +183,40 @@ export function RoomPage() {
     return (
       <div className="flex flex-col items-center justify-center h-[calc(100vh-56px)] gap-4">
         <p className="text-error">{error ?? 'Room not found'}</p>
-        <button
-          onClick={() => navigate('/discover')}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white"
-        >
+        <button onClick={() => navigate('/discover')} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">
           Browse Rooms
         </button>
       </div>
     );
   }
 
-  const TABS: Array<{ id: PanelTab; label: string; icon: React.ReactNode }> = [
-    { id: 'chat', label: 'Chat', icon: <MessageSquare size={15} /> },
-    { id: 'participants', label: 'People', icon: <Users size={15} /> },
-    { id: 'queue', label: 'Queue', icon: <Music size={15} /> },
-    { id: 'activities', label: 'Activities', icon: <Gamepad2 size={15} /> },
-    { id: 'info', label: 'Info', icon: <Settings size={15} /> },
-  ];
-
   return (
     <div className="flex flex-col h-[calc(100vh-56px)] overflow-hidden">
       {/* Top nav */}
-      <div className="flex-shrink-0 flex items-center justify-between gap-3 border-b border-white/10 bg-bg-secondary px-4 py-2.5">
+      <div className="flex-shrink-0 flex items-center justify-between gap-3 border-b border-white/10 bg-bg-secondary px-4 py-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-primary">{ROOM_TYPE_ICONS[currentRoom.type]}</span>
           <h1 className="font-semibold truncate">{currentRoom.name}</h1>
           <span className="hidden sm:flex items-center gap-1 text-xs text-text-muted">
-            {currentRoom.visibility === 'PRIVATE' ? (
-              <Lock size={11} />
-            ) : (
-              <Globe size={11} />
-            )}
-            {currentRoom.visibility === 'PRIVATE' ? 'Private' : 'Public'}
+            {currentRoom.visibility === 'PRIVATE' ? <Lock size={11} /> : <Globe size={11} />}
+            {currentRoom.visibility}
           </span>
           <span className="hidden sm:flex items-center gap-1 text-xs text-text-muted">
-            <Users size={11} />
-            {members.length}/{currentRoom.maxParticipants}
+            <Users size={11} /> {members.length}/{currentRoom.maxParticipants}
           </span>
-          {currentRoom.status === 'LOCKED' && (
-            <span className="rounded bg-warning/10 text-warning text-xs px-1.5 py-0.5">Locked</span>
-          )}
         </div>
+
         <div className="flex items-center gap-2 flex-shrink-0">
+          {/* Media controls */}
+          <MediaControls roomId={roomId!} members={members} />
+
           <button
-            onClick={() => setShowInvite(true)}
-            className="hidden sm:flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-sm text-text-muted hover:border-white/20 hover:text-text-main transition-colors"
+            onClick={handleInvite}
+            className="hidden md:flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-sm text-text-muted hover:border-white/20 hover:text-text-main transition-colors"
           >
-            <Share2 size={14} />
-            Invite
+            <Share2 size={14} /> Invite
           </button>
+
           {isHost && (
             <button
               onClick={() => navigate(`/rooms/${roomId}/settings`)}
@@ -340,6 +225,7 @@ export function RoomPage() {
               <Settings size={15} />
             </button>
           )}
+
           <button
             onClick={handleLeave}
             className="flex items-center gap-1.5 rounded-lg bg-error/10 border border-error/20 px-3 py-1.5 text-sm text-error hover:bg-error/20 transition-colors"
@@ -353,27 +239,37 @@ export function RoomPage() {
       {/* Body */}
       <div className="flex-1 flex overflow-hidden">
         {/* Main stage */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Stage placeholder */}
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 p-8 text-center">
-            <div className="text-primary/30">
-              {ROOM_TYPE_ICONS[currentRoom.type]}
-            </div>
-            <div>
-              <p className="text-text-muted text-sm">
-                {currentRoom.type === 'WATCH_PARTY' && 'Watch party player will appear here'}
-                {currentRoom.type === 'MUSIC' && 'Music player will appear here'}
-                {currentRoom.type === 'GAMING' && 'Games will appear here'}
-                {currentRoom.type === 'SCREEN_SHARE' && 'Screen share will appear here'}
-                {currentRoom.type === 'HANGOUT' && 'Chat and activities will appear below'}
-              </p>
-              <p className="text-xs text-text-muted/60 mt-1">Coming in a future update</p>
-            </div>
+        <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+          {/* Stage content */}
+          <div className="flex-1 overflow-hidden">
+            {(currentRoom.type === 'WATCH_PARTY' || currentRoom.type === 'MUSIC' || currentRoom.type === 'SCREEN_SHARE') ? (
+              <VideoPlayer
+                roomId={roomId!}
+                isHost={isHost}
+                canControl={canControlPlayback}
+                initialState={playbackState}
+              />
+            ) : currentRoom.type === 'GAMING' ? (
+              <div className="flex items-center justify-center h-full">
+                <div className="text-center text-text-muted">
+                  <Gamepad2 size={40} className="mx-auto mb-3 opacity-30" />
+                  <p>Open the Games tab →</p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-center h-full">
+                <div className="text-center text-text-muted">
+                  <Users size={40} className="mx-auto mb-3 opacity-30" />
+                  <p className="font-medium text-text-main">Hangout Room</p>
+                  <p className="text-sm mt-1">Chat and hang out with everyone</p>
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Participant avatars strip */}
+          {/* Participant strip */}
           {members.length > 0 && (
-            <div className="flex-shrink-0 border-t border-white/10 px-4 py-3 overflow-x-auto">
+            <div className="flex-shrink-0 border-t border-white/10 px-4 py-3 overflow-x-auto bg-bg-secondary/50">
               <div className="flex gap-3">
                 {members.map((m) => (
                   <MemberAvatar key={m.userId} member={m} isHost={m.userId === currentRoom.hostId} />
@@ -381,151 +277,126 @@ export function RoomPage() {
               </div>
             </div>
           )}
-
-          {/* Bottom toolbar */}
-          <div className="flex-shrink-0 border-t border-white/10 bg-bg-secondary px-4 py-2 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs text-text-muted">
-              <Users size={13} />
-              <span>{members.length} participant{members.length !== 1 ? 's' : ''}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowInvite(true)}
-                className="sm:hidden rounded-lg border border-white/10 px-2.5 py-1.5 text-text-muted hover:text-text-main transition-colors"
-              >
-                <Share2 size={14} />
-              </button>
-              <button
-                onClick={() => setPanelOpen((o) => !o)}
-                className="rounded-lg border border-white/10 px-2.5 py-1.5 text-text-muted hover:text-text-main transition-colors"
-              >
-                <MessageSquare size={14} />
-              </button>
-            </div>
-          </div>
         </div>
 
         {/* Side panel */}
         {panelOpen && (
-          <div className="w-72 flex-shrink-0 border-l border-white/10 flex flex-col bg-bg-secondary overflow-hidden">
+          <div className="w-80 flex-shrink-0 flex flex-col border-l border-white/10 bg-bg-secondary">
             {/* Panel tabs */}
             <div className="flex-shrink-0 flex border-b border-white/10 overflow-x-auto">
-              {TABS.map(({ id, label, icon }) => (
+              {TABS.map((tab) => (
                 <button
-                  key={id}
-                  onClick={() => setActiveTab(id)}
-                  className={`flex-1 flex flex-col items-center gap-0.5 py-2 text-xs transition-colors min-w-0 ${
-                    activeTab === id
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex-1 flex flex-col items-center gap-0.5 py-2 px-1 text-xs font-medium transition-colors min-w-[52px] ${
+                    activeTab === tab.id
                       ? 'text-primary border-b-2 border-primary'
                       : 'text-text-muted hover:text-text-main'
                   }`}
                 >
-                  {icon}
-                  <span className="text-[10px] truncate">{label}</span>
+                  {tab.icon}
+                  <span className="hidden sm:block">{tab.label}</span>
                 </button>
               ))}
+              <button
+                onClick={() => setPanelOpen(false)}
+                className="px-2 text-text-muted hover:text-text-main"
+              >
+                <X size={15} />
+              </button>
             </div>
 
             {/* Panel content */}
-            <div className="flex-1 overflow-y-auto p-3">
+            <div className="flex-1 overflow-hidden min-h-0">
+              {activeTab === 'chat' && <ChatPanel roomId={roomId!} />}
               {activeTab === 'participants' && (
-                <div className="space-y-1">
-                  {members.map((m) => (
-                    <div
-                      key={m.userId}
-                      className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-white/5 transition-colors"
-                    >
-                      <div className="relative flex-shrink-0">
-                        <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-xs font-semibold text-primary overflow-hidden">
-                          {m.user.avatar ? (
-                            <img src={m.user.avatar} alt={m.user.displayName} className="w-full h-full object-cover" />
-                          ) : (
-                            m.user.displayName.slice(0, 2).toUpperCase()
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-medium truncate">{m.user.displayName}</span>
-                          {m.userId === currentRoom.hostId && (
-                            <Crown size={11} className="text-warning flex-shrink-0" />
-                          )}
-                          {m.role === 'MODERATOR' && m.userId !== currentRoom.hostId && (
-                            <Shield size={11} className="text-primary flex-shrink-0" />
-                          )}
-                        </div>
-                        <span className="text-xs text-text-muted">@{m.user.username}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <ParticipantsPanel
+                  roomId={roomId!}
+                  members={members}
+                  hostId={currentRoom.hostId}
+                  myRole={myRole}
+                  myUserId={user?.id}
+                  isHost={isHost}
+                  isMod={isMod}
+                  onChanged={() => { void getRoomMembers(roomId!).then((r) => setMembers(r.members)).catch(() => {}); }}
+                />
               )}
-
-              {activeTab === 'chat' && (
-                <div className="flex flex-col h-full items-center justify-center gap-2 py-8">
-                  <MessageSquare size={24} className="text-text-muted/40" />
-                  <p className="text-xs text-text-muted text-center">Chat coming soon</p>
-                </div>
-              )}
-
               {activeTab === 'queue' && (
-                <div className="flex flex-col h-full items-center justify-center gap-2 py-8">
-                  <Music size={24} className="text-text-muted/40" />
-                  <p className="text-xs text-text-muted text-center">Queue coming soon</p>
-                </div>
+                <QueuePanel roomId={roomId!} canControl={canControlPlayback} />
               )}
-
+              {activeTab === 'games' && (
+                <GamePanel roomId={roomId!} isHost={isHost} />
+              )}
+              {activeTab === 'polls' && (
+                <PollPanel roomId={roomId!} isHostOrMod={isMod} />
+              )}
               {activeTab === 'activities' && (
-                <div className="flex flex-col h-full items-center justify-center gap-2 py-8">
-                  <Gamepad2 size={24} className="text-text-muted/40" />
-                  <p className="text-xs text-text-muted text-center">Activities coming soon</p>
-                </div>
+                <ActivityPanel roomId={roomId!} members={members} />
               )}
-
               {activeTab === 'info' && (
-                <div className="space-y-3 text-sm">
+                <div className="p-4 space-y-3 overflow-y-auto h-full">
                   <div>
-                    <span className="text-text-muted text-xs">Room name</span>
+                    <p className="text-xs text-text-muted uppercase tracking-wider mb-1">Room</p>
                     <p className="font-medium">{currentRoom.name}</p>
-                  </div>
-                  {currentRoom.description && (
-                    <div>
-                      <span className="text-text-muted text-xs">Description</span>
-                      <p className="text-sm">{currentRoom.description}</p>
-                    </div>
-                  )}
-                  <div>
-                    <span className="text-text-muted text-xs">Type</span>
-                    <p className="capitalize">{currentRoom.type.replace('_', ' ').toLowerCase()}</p>
+                    {currentRoom.description && <p className="text-sm text-text-muted mt-1">{currentRoom.description}</p>}
                   </div>
                   <div>
-                    <span className="text-text-muted text-xs">Visibility</span>
-                    <p className="capitalize">{currentRoom.visibility.toLowerCase()}</p>
+                    <p className="text-xs text-text-muted uppercase tracking-wider mb-1">Type</p>
+                    <p className="text-sm">{currentRoom.type.replace('_', ' ')}</p>
                   </div>
                   <div>
-                    <span className="text-text-muted text-xs">Language</span>
-                    <p>{currentRoom.language}</p>
+                    <p className="text-xs text-text-muted uppercase tracking-wider mb-1">Visibility</p>
+                    <p className="text-sm">{currentRoom.visibility}</p>
                   </div>
-                  {isHost && (
-                    <div className="pt-2 border-t border-white/10">
-                      <button
-                        onClick={() => navigate(`/rooms/${roomId}/settings`)}
-                        className="w-full flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-text-muted hover:border-white/20 hover:text-text-main transition-colors"
-                      >
-                        <Settings size={14} />
-                        Room Settings
-                      </button>
-                    </div>
-                  )}
+                  <div>
+                    <p className="text-xs text-text-muted uppercase tracking-wider mb-1">Capacity</p>
+                    <p className="text-sm">{members.length} / {currentRoom.maxParticipants}</p>
+                  </div>
+                  <button onClick={handleInvite} className="w-full flex items-center justify-center gap-2 bg-primary/10 border border-primary/30 text-primary rounded-xl py-2 text-sm font-medium hover:bg-primary/20 transition-colors">
+                    <Share2 size={14} /> Invite People
+                  </button>
                 </div>
               )}
             </div>
           </div>
         )}
+
+        {/* Panel toggle (when closed) */}
+        {!panelOpen && (
+          <button
+            onClick={() => setPanelOpen(true)}
+            className="flex-shrink-0 w-8 border-l border-white/10 flex items-center justify-center hover:bg-white/5 transition-colors"
+          >
+            <MessageSquare size={16} className="text-text-muted" />
+          </button>
+        )}
       </div>
 
-      {showInvite && roomId && (
-        <InviteDialog roomId={roomId} onClose={() => setShowInvite(false)} />
+      {/* Invite modal */}
+      {showInvite && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+          <div className="bg-bg-card border border-white/10 rounded-2xl p-6 w-full max-w-md">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-semibold">Invite to Room</h3>
+              <button onClick={() => setShowInvite(false)}><X size={18} className="text-text-muted" /></button>
+            </div>
+            <p className="text-sm text-text-muted mb-3">Share this link with friends:</p>
+            <div className="flex gap-2">
+              <input
+                readOnly
+                value={inviteCode ? `${window.location.origin}/join/${inviteCode}` : 'Generating...'}
+                className="flex-1 bg-bg-secondary rounded-lg px-3 py-2 text-sm text-text-muted border border-white/10 outline-none"
+              />
+              <button
+                onClick={copyInvite}
+                className="flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/80 transition-colors"
+              >
+                {copied ? <Check size={14} /> : <Copy size={14} />}
+                {copied ? 'Copied!' : 'Copy'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

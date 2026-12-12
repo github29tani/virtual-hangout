@@ -33,6 +33,7 @@ router.get(
   requireAuth as never,
   userController.getMeFull,
 );
+router.get('/me/rooms', authenticate as never, requireAuth as never, userController.getMyRooms);
 router.get('/:username', userController.getProfile);
 
 export default router;

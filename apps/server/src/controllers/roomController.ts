@@ -18,6 +18,7 @@ import {
   joinByCode,
   revokeInvitation,
   resolveInvitation,
+  moderateMember,
 } from '../services/roomService.js';
 import type { CreateRoomInput, UpdateRoomInput, JoinRoomInput, CreateInvitationInput } from '../validators/rooms.js';
 
@@ -156,4 +157,22 @@ export async function revokeInvitationHandler(req: AuthedRequest, res: Response)
   const { invitationId } = req.params;
   await revokeInvitation(invitationId, user.id);
   ok(res, { message: 'Invitation revoked' });
+}
+
+// POST /rooms/:roomId/members/:userId/moderate  { action: REMOVE|BAN|MUTE|UNMUTE, reason? }
+export async function moderateMemberHandler(req: AuthedRequest, res: Response): Promise<void> {
+  const user = req.user!;
+  const { roomId, userId: targetUserId } = req.params;
+  const { action, reason } = req.body as { action: string; reason?: string };
+  if (!['REMOVE', 'BAN', 'MUTE', 'UNMUTE'].includes(action)) {
+    throw HttpError.badRequest('Invalid moderation action');
+  }
+  const result = await moderateMember(
+    roomId,
+    user.id,
+    targetUserId,
+    action as 'REMOVE' | 'BAN' | 'MUTE' | 'UNMUTE',
+    reason,
+  );
+  ok(res, result);
 }

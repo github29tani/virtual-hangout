@@ -2,7 +2,7 @@
   "id": "FEAT-008",
   "type": "feat",
   "description": "Complete automated test coverage per PRD section 35, Playwright e2e smoke, production build hardening, and all documentation per section 38. Depends on all prior features.",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "Audit test coverage against PRD section 35 checklist (auth, rooms, chat, playback, social, games, WebRTC, UI) and fill every gap so each listed case has an automated test.",
     "Add Playwright config + e2e smoke specs (apps/web): register+login, create room, join room second context, chat round-trip, playback sync assertion. Document `npm run test:e2e` (requires dev servers; not run in the unit gate).",

@@ -2,19 +2,19 @@
   "id": "FEAT-007",
   "type": "feat",
   "description": "Moderation, safety, admin panel, and the complete settings area (PRD sections 24, 25, 26). Depends on FEAT-002 (room roles), FEAT-006 (blocks/reports wiring), FEAT-003/4/5 (things to moderate: chat, media, games).",
-  "status": "pending",
+  "status": "completed",
   "steps": [
-    "Implement room moderation server-side: remove participant, ban from room (RoomBan), lock/unlock room, disable chat, disable activities, delete messages, assign/remove moderator role, force-stop a screenshare — all host/moderator-only, permission-verified in REST and socket paths, every action written to ModerationLog.",
+    "Implement room moderation server-side: remove participant, ban from room (RoomBan), lock/unlock room, disable chat, disable activities, delete messages, assign/remove moderator role, force-stop a screenshare \u2014 all host/moderator-only, permission-verified in REST and socket paths, every action written to ModerationLog.",
     "Implement user safety: POST /api/v1/reports (report user, room, or message with reason), UserBlock CRUD, blocked-user enforcement across social/DM/room surfaces.",
     "Implement admin domain (role ADMIN verified on every route via middleware): GET /api/v1/admin/reports + PATCH /admin/reports/:reportId (status updates, resolution notes), GET /admin/users (search/paginate) + PATCH /admin/users/:userId/status (suspend/restore/ban with reason, all logged), admin room management (search, view, close abusive rooms), GET admin audit logs (ModerationLog feed).",
-    "Frontend admin panel: /admin dashboard metrics (total/active users, active/total rooms, total messages, pending reports, suspended accounts — real queries), /admin/users (search, detail, suspend/restore/ban), /admin/rooms, /admin/reports, /admin/audit-logs; all routes admin-guarded client-side and server-enforced.",
+    "Frontend admin panel: /admin dashboard metrics (total/active users, active/total rooms, total messages, pending reports, suspended accounts \u2014 real queries), /admin/users (search, detail, suspend/restore/ban), /admin/rooms, /admin/reports, /admin/audit-logs; all routes admin-guarded client-side and server-enforced.",
     "Frontend moderation UI in room: host/moderator context menus (remove, ban, assign moderator, stop share, delete message), room settings toggles, lock indicator; user safety UI: report dialogs (user/room/message), block/unblock, leave.",
     "Complete /settings: account (change name/username with uniqueness, change email, change password, delete account with confirmation), privacy (online/profile/friend-request/DM/activity visibility), audio/video (device pickers + device test), appearance (dark/light/system theme, applied and persisted server-side and client), notification preferences.",
     "Tests: non-admin gets 403 on every /admin route (verified for USER and MODERATOR roles), suspend prevents login, report lifecycle, room ban blocks rejoin, moderator can delete messages but a normal member cannot, every moderation action creates an audit entry."
   ],
   "acceptance_criteria": [
     "Moderation/admin test suite passes",
-    "USER and MODERATOR tokens are rejected (403) on all admin endpoints — frontend manipulation cannot reach them",
+    "USER and MODERATOR tokens are rejected (403) on all admin endpoints \u2014 frontend manipulation cannot reach them",
     "Suspended user's login is refused with a clear message; restore works",
     "Each moderation action leaves a ModerationLog entry visible in the admin audit log",
     "Theme and privacy settings persist across logout/login"

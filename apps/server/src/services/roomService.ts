@@ -24,27 +24,6 @@ import type { CreateRoomInput, UpdateRoomInput, JoinRoomInput, CreateInvitationI
 
 const META_PREFIX = '\u0000meta:';
 
-function encodeDescription(opts: {
-  description?: string | null;
-  chatEnabled?: boolean;
-  gamesEnabled?: boolean;
-  musicEnabled?: boolean;
-  screenShareEnabled?: boolean;
-  language?: string;
-}): string {
-  return (
-    META_PREFIX +
-    JSON.stringify({
-      desc: opts.description ?? '',
-      chat: opts.chatEnabled ?? true,
-      games: opts.gamesEnabled ?? true,
-      music: opts.musicEnabled ?? true,
-      screen: opts.screenShareEnabled ?? true,
-      lang: opts.language ?? 'en',
-    })
-  );
-}
-
 function decodeDescription(raw: string | null | undefined): {
   description: string | null;
   chatEnabled: boolean;
@@ -85,6 +64,83 @@ function decodeDescription(raw: string | null | undefined): {
   }
 }
 
+export interface EffectiveRoomSettings {
+  chatEnabled: boolean;
+  gamesEnabled: boolean;
+  musicEnabled: boolean;
+  screenShareEnabled: boolean;
+  voiceEnabled: boolean;
+  videoEnabled: boolean;
+  reactionsEnabled: boolean;
+  allowParticipantPlaybackControl: boolean;
+  allowGuests: boolean;
+  requireHostApproval: boolean;
+  language: string;
+}
+
+/**
+ * RoomSettings row is authoritative when present; rooms created before the
+ * RoomSettings table was populated fall back to the legacy description-meta
+ * encoding, then to permissive defaults.
+ */
+export function getEffectiveSettings(room: {
+  description?: string | null;
+  settings?: {
+    enableChat: boolean;
+    enableVoice: boolean;
+    enableVideo: boolean;
+    enableScreenShare: boolean;
+    enableReactions: boolean;
+    enableGames: boolean;
+    enableMusic: boolean;
+    allowParticipantPlaybackControl: boolean;
+    allowGuests: boolean;
+    requireHostApproval: boolean;
+    language: string;
+  } | null;
+}): EffectiveRoomSettings {
+  const s = room.settings;
+  if (s) {
+    return {
+      chatEnabled: s.enableChat,
+      gamesEnabled: s.enableGames,
+      musicEnabled: s.enableMusic,
+      screenShareEnabled: s.enableScreenShare,
+      voiceEnabled: s.enableVoice,
+      videoEnabled: s.enableVideo,
+      reactionsEnabled: s.enableReactions,
+      allowParticipantPlaybackControl: s.allowParticipantPlaybackControl,
+      allowGuests: s.allowGuests,
+      requireHostApproval: s.requireHostApproval,
+      language: s.language,
+    };
+  }
+  const meta = decodeDescription(room.description);
+  return {
+    chatEnabled: meta.chatEnabled,
+    gamesEnabled: meta.gamesEnabled,
+    musicEnabled: meta.musicEnabled,
+    screenShareEnabled: meta.screenShareEnabled,
+    voiceEnabled: true,
+    videoEnabled: true,
+    reactionsEnabled: true,
+    allowParticipantPlaybackControl: false,
+    allowGuests: false,
+    requireHostApproval: false,
+    language: meta.language,
+  };
+}
+
+/** Fetch the effective settings for a room id (used by updateRoom). */
+export async function getRoomSettingsRecord(roomId: string): Promise<EffectiveRoomSettings> {
+  const room = await prisma.room.findUnique({
+    where: { id: roomId },
+    select: { description: true, settings: true },
+  });
+  if (!room) throw HttpError.notFound('Room not found');
+  return getEffectiveSettings(room);
+}
+
 function sanitizeRoom(room: {
   id: string;
   name: string;
@@ -97,8 +153,10 @@ function sanitizeRoom(room: {
   status: string;
   createdAt: Date;
   updatedAt: Date;
+  settings?: Parameters<typeof getEffectiveSettings>[0]['settings'];
 }) {
   const meta = decodeDescription(room.description);
+  const eff = getEffectiveSettings(room);
   return {
     id: room.id,
     name: room.name,
@@ -109,11 +167,17 @@ function sanitizeRoom(room: {
     hostId: room.hostId,
     maxParticipants: room.maxParticipants,
     status: room.status,
-    chatEnabled: meta.chatEnabled,
-    gamesEnabled: meta.gamesEnabled,
-    musicEnabled: meta.musicEnabled,
-    screenShareEnabled: meta.screenShareEnabled,
-    language: meta.language,
+    chatEnabled: eff.chatEnabled,
+    gamesEnabled: eff.gamesEnabled,
+    musicEnabled: eff.musicEnabled,
+    screenShareEnabled: eff.screenShareEnabled,
+    voiceEnabled: eff.voiceEnabled,
+    videoEnabled: eff.videoEnabled,
+    reactionsEnabled: eff.reactionsEnabled,
+    allowParticipantPlaybackControl: eff.allowParticipantPlaybackControl,
+    allowGuests: eff.allowGuests,
+    requireHostApproval: eff.requireHostApproval,
+    language: eff.language,
     createdAt: room.createdAt,
     updatedAt: room.updatedAt,
   };
@@ -123,19 +187,11 @@ function sanitizeRoom(room: {
 
 export async function createRoom(userId: string, input: CreateRoomInput) {
   const passwordHash = input.password ? await argon2.hash(input.password) : null;
-  const descriptionField = encodeDescription({
-    description: input.description,
-    chatEnabled: input.chatEnabled,
-    gamesEnabled: input.gamesEnabled,
-    musicEnabled: input.musicEnabled,
-    screenShareEnabled: input.screenShareEnabled,
-    language: input.language,
-  });
 
   const room = await prisma.room.create({
     data: {
       name: input.name,
-      description: descriptionField,
+      description: input.description ?? null,
       type: input.type,
       visibility: input.visibility,
       passwordHash,
@@ -149,7 +205,23 @@ export async function createRoom(userId: string, input: CreateRoomInput) {
           status: 'ACTIVE',
         },
       },
+      settings: {
+        create: {
+          enableChat: input.chatEnabled,
+          enableGames: input.gamesEnabled,
+          enableMusic: input.musicEnabled,
+          enableScreenShare: input.screenShareEnabled,
+          enableVoice: input.voiceEnabled ?? true,
+          enableVideo: input.videoEnabled ?? true,
+          enableReactions: input.reactionsEnabled ?? true,
+          allowParticipantPlaybackControl: input.allowParticipantPlaybackControl ?? false,
+          allowGuests: input.allowGuests ?? false,
+          requireHostApproval: input.requireHostApproval ?? false,
+          language: input.language,
+        },
+      },
     },
+    include: { settings: true },
   });
 
   return sanitizeRoom(room);
@@ -179,6 +251,7 @@ export async function getRooms(opts: {
     include: {
       _count: { select: { members: { where: { status: 'ACTIVE' } } } },
       host: { select: { id: true, username: true, displayName: true, avatar: true } },
+      settings: true,
     },
   });
 
@@ -210,6 +283,7 @@ export async function getRoomById(roomId: string, requestingUserId?: string) {
     include: {
       _count: { select: { members: { where: { status: 'ACTIVE' } } } },
       host: { select: { id: true, username: true, displayName: true, avatar: true } },
+      settings: true,
     },
   });
 
@@ -241,8 +315,9 @@ export async function updateRoom(roomId: string, hostId: string, input: UpdateRo
   if (room.hostId !== hostId) throw HttpError.forbidden('Only the host can update room settings');
   if (room.status === 'CLOSED') throw HttpError.badRequest('Cannot update a closed room');
 
-  // Decode existing meta
+  // Decode existing values (legacy meta or plain description)
   const existing = decodeDescription(room.description);
+  const eff = await getRoomSettingsRecord(roomId);
 
   const passwordHash =
     input.password === null
@@ -251,27 +326,64 @@ export async function updateRoom(roomId: string, hostId: string, input: UpdateRo
       ? await argon2.hash(input.password)
       : room.passwordHash;
 
-  const descriptionField = encodeDescription({
-    description: input.description !== undefined ? input.description : existing.description,
-    chatEnabled: input.chatEnabled !== undefined ? input.chatEnabled : existing.chatEnabled,
-    gamesEnabled: input.gamesEnabled !== undefined ? input.gamesEnabled : existing.gamesEnabled,
-    musicEnabled: input.musicEnabled !== undefined ? input.musicEnabled : existing.musicEnabled,
-    screenShareEnabled: input.screenShareEnabled !== undefined ? input.screenShareEnabled : existing.screenShareEnabled,
-    language: input.language !== undefined ? input.language : existing.language,
+  const descriptionField =
+    input.description !== undefined ? (input.description ?? '') : existing.description;
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const roomUpdated = await tx.room.update({
+      where: { id: roomId },
+      data: {
+        name: input.name ?? room.name,
+        description: descriptionField,
+        visibility: input.visibility ?? room.visibility,
+        passwordHash,
+        maxParticipants: input.maxParticipants ?? room.maxParticipants,
+      },
+    });
+    await tx.roomSettings.upsert({
+      where: { roomId },
+      create: {
+        roomId,
+        enableChat: input.chatEnabled ?? eff.chatEnabled,
+        enableGames: input.gamesEnabled ?? eff.gamesEnabled,
+        enableMusic: input.musicEnabled ?? eff.musicEnabled,
+        enableScreenShare: input.screenShareEnabled ?? eff.screenShareEnabled,
+        enableVoice: input.voiceEnabled ?? eff.voiceEnabled,
+        enableVideo: input.videoEnabled ?? eff.videoEnabled,
+        enableReactions: input.reactionsEnabled ?? eff.reactionsEnabled,
+        allowParticipantPlaybackControl:
+          input.allowParticipantPlaybackControl ?? eff.allowParticipantPlaybackControl,
+        allowGuests: input.allowGuests ?? eff.allowGuests,
+        requireHostApproval: input.requireHostApproval ?? eff.requireHostApproval,
+        language: input.language ?? eff.language,
+      },
+      update: {
+        ...(input.chatEnabled !== undefined ? { enableChat: input.chatEnabled } : {}),
+        ...(input.gamesEnabled !== undefined ? { enableGames: input.gamesEnabled } : {}),
+        ...(input.musicEnabled !== undefined ? { enableMusic: input.musicEnabled } : {}),
+        ...(input.screenShareEnabled !== undefined ? { enableScreenShare: input.screenShareEnabled } : {}),
+        ...(input.voiceEnabled !== undefined ? { enableVoice: input.voiceEnabled } : {}),
+        ...(input.videoEnabled !== undefined ? { enableVideo: input.videoEnabled } : {}),
+        ...(input.reactionsEnabled !== undefined ? { enableReactions: input.reactionsEnabled } : {}),
+        ...(input.allowParticipantPlaybackControl !== undefined
+          ? { allowParticipantPlaybackControl: input.allowParticipantPlaybackControl }
+          : {}),
+        ...(input.allowGuests !== undefined ? { allowGuests: input.allowGuests } : {}),
+        ...(input.requireHostApproval !== undefined
+          ? { requireHostApproval: input.requireHostApproval }
+          : {}),
+        ...(input.language !== undefined ? { language: input.language } : {}),
+      },
+    });
+    return roomUpdated;
   });
 
-  const updated = await prisma.room.update({
+  const withSettings = await prisma.room.findUnique({
     where: { id: roomId },
-    data: {
-      name: input.name ?? room.name,
-      description: descriptionField,
-      visibility: input.visibility ?? room.visibility,
-      passwordHash,
-      maxParticipants: input.maxParticipants ?? room.maxParticipants,
-    },
+    include: { settings: true },
   });
 
-  return sanitizeRoom(updated);
+  return sanitizeRoom(withSettings ?? updated);
 }
 
 export async function closeRoom(roomId: string, hostId: string) {
@@ -400,9 +512,101 @@ export async function getRoomMembers(roomId: string, requestingUserId: string) {
     id: m.id,
     userId: m.userId,
     role: m.role,
+    mutedUntil: m.mutedUntil,
     joinedAt: m.joinedAt,
     user: m.user,
   }));
+}
+
+// ─── Moderation ─────────────────────────────────────────────────────────────
+
+/**
+ * Remove or ban a member. Actor must be host or moderator; cannot target the host.
+ */
+export async function moderateMember(
+  roomId: string,
+  actorId: string,
+  targetUserId: string,
+  action: 'REMOVE' | 'BAN' | 'MUTE' | 'UNMUTE',
+  reason?: string,
+) {
+  const room = await prisma.room.findUnique({ where: { id: roomId } });
+  if (!room) throw HttpError.notFound('Room not found');
+
+  const actor = await prisma.roomMember.findUnique({
+    where: { roomId_userId: { roomId, userId: actorId } },
+  });
+  if (!actor || actor.status !== 'ACTIVE') throw HttpError.forbidden('Not a room member');
+  if (!can(actor.role, 'kick')) throw HttpError.forbidden('Only hosts and moderators can moderate members');
+
+  if (targetUserId === room.hostId) throw HttpError.badRequest('Cannot moderate the host');
+  if (targetUserId === actorId && action !== 'UNMUTE') throw HttpError.badRequest('Cannot moderate yourself');
+
+  const target = await prisma.roomMember.findUnique({
+    where: { roomId_userId: { roomId, userId: targetUserId } },
+  });
+  if (!target || target.status !== 'ACTIVE') throw HttpError.badRequest('Target is not an active member');
+
+  const now = new Date();
+
+  if (action === 'MUTE' || action === 'UNMUTE') {
+    const mutedUntil = action === 'MUTE' ? new Date(Date.now() + 60 * 60 * 1000) : null;
+    const updated = await prisma.roomMember.update({
+      where: { id: target.id },
+      data: { mutedUntil },
+    });
+    await prisma.moderationLog.create({
+      data: {
+        moderatorId: actorId,
+        action: action === 'MUTE' ? 'ROOM_MEMBER_MUTED' : 'ROOM_MEMBER_UNMUTED',
+        targetId: targetUserId,
+        targetType: 'room',
+        reason: reason ?? null,
+      },
+    });
+    return { member: updated, mutedUntil };
+  }
+
+  if (action === 'BAN') {
+    await prisma.$transaction([
+      prisma.roomBan.upsert({
+        where: { roomId_userId: { roomId, userId: targetUserId } },
+        create: { roomId, userId: targetUserId, createdBy: actorId, reason: reason ?? null },
+        update: { createdBy: actorId, reason: reason ?? null },
+      }),
+      prisma.roomMember.update({
+        where: { id: target.id },
+        data: { status: 'REMOVED', kickedAt: now },
+      }),
+    ]);
+  } else {
+    await prisma.roomMember.update({
+      where: { id: target.id },
+      data: { status: 'REMOVED', kickedAt: now },
+    });
+  }
+
+  await prisma.moderationLog.create({
+    data: {
+      moderatorId: actorId,
+      action: action === 'BAN' ? 'ROOM_MEMBER_BANNED' : 'ROOM_MEMBER_REMOVED',
+      targetId: targetUserId,
+      targetType: 'room',
+      reason: reason ?? null,
+    },
+  });
+
+  await cleanupEmptyRoom(roomId);
+  return { removed: true };
+}
+
+/** True when the member is currently muted by a moderator. */
+export async function isMemberMuted(roomId: string, userId: string): Promise<boolean> {
+  const m = await prisma.roomMember.findUnique({
+    where: { roomId_userId: { roomId, userId } },
+    select: { mutedUntil: true },
+  });
+  return !!(m?.mutedUntil && m.mutedUntil.getTime() > Date.now());
 }
 
 // ─── Host lifecycle ───────────────────────────────────────────────────────────
@@ -549,7 +753,7 @@ export async function createInvitation(roomId: string, createdBy: string, input:
 export async function resolveInvitation(code: string) {
   const invitation = await prisma.roomInvitation.findUnique({
     where: { code },
-    include: { room: true },
+    include: { room: { include: { settings: true } } },
   });
 
   if (!invitation) throw HttpError.notFound('Invitation not found');
@@ -633,3 +837,17 @@ export function can(
       return false;
   }
 }
+
+// Namespace export so services can import { roomService }
+export const roomService = {
+  isMember: async (roomId: string, userId: string): Promise<boolean> => {
+    const { prisma } = await import('../database/prisma.js');
+    const m = await prisma.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } } });
+    return !!(m && m.status === 'ACTIVE');
+  },
+  isModerator: async (roomId: string, userId: string): Promise<boolean> => {
+    const { prisma } = await import('../database/prisma.js');
+    const m = await prisma.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } } });
+    return !!(m && m.status === 'ACTIVE' && (m.role === 'MODERATOR' || m.role === 'HOST'));
+  },
+};

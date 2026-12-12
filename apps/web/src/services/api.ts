@@ -178,3 +178,158 @@ export async function resolveInviteCode(code: string): Promise<{ room: Room }> {
 export async function transferHost(roomId: string, userId: string): Promise<void> {
   await api.post(`/rooms/${roomId}/transfer-host`, { userId });
 }
+
+// ─── Settings / account ──────────────────────────────────────────────────────
+export async function getMySettings(): Promise<{ settings: { theme: string; privacy: string; notificationPreferences: Record<string, boolean> } }> {
+  return api.get('/users/me/settings');
+}
+
+export async function updateMySettings(data: Record<string, unknown>): Promise<{ settings: { theme: string; privacy: string; notificationPreferences: Record<string, boolean> } }> {
+  return api.patch('/users/me/settings', data);
+}
+
+export async function deleteAccount(): Promise<void> {
+  await api.delete('/users/me');
+}
+
+export async function getMyRooms(): Promise<{ rooms: import('../types/api.ts').MyRoom[] }> {
+  return api.get('/users/me/rooms');
+}
+
+// ─── Friends / social ─────────────────────────────────────────────────────────
+export async function getFriends(): Promise<import('../types/api.ts').FriendEntry[]> {
+  return api.get('/friends');
+}
+export async function getFriendRequests(): Promise<import('../types/api.ts').FriendRequest[]> {
+  return api.get('/friends/requests');
+}
+export async function sendFriendRequest(receiverId: string): Promise<unknown> {
+  return api.post('/friends/requests', { receiverId });
+}
+export async function respondFriendRequest(requestId: string, accept: boolean): Promise<unknown> {
+  return api.patch(`/friends/requests/${requestId}`, { accept });
+}
+export async function cancelFriendRequest(requestId: string): Promise<unknown> {
+  return api.post(`/friends/requests/${requestId}/cancel`);
+}
+export async function removeFriend(userId: string): Promise<void> {
+  await api.delete(`/friends/${userId}`);
+}
+export async function blockUser(userId: string): Promise<void> {
+  await api.post(`/users/${userId}/block`);
+}
+export async function unblockUser(userId: string): Promise<void> {
+  await api.delete(`/users/${userId}/block`);
+}
+export async function getBlocks(): Promise<import('../types/api.ts').UserBlock[]> {
+  return api.get('/users/me/blocks');
+}
+
+// ─── Conversations / DMs ──────────────────────────────────────────────────────
+export async function getConversations(): Promise<import('../types/api.ts').Conversation[]> {
+  return api.get('/conversations');
+}
+export async function getOrCreateConversation(userId: string): Promise<{ id: string }> {
+  return api.post('/conversations', { userId });
+}
+export async function getConversationMessages(conversationId: string): Promise<import('../types/api.ts').DirectMessage[]> {
+  return api.get(`/conversations/${conversationId}/messages`);
+}
+export async function sendDirectMessage(conversationId: string, content: string): Promise<import('../types/api.ts').DirectMessage> {
+  return api.post(`/conversations/${conversationId}/messages`, { content });
+}
+export async function markConversationRead(conversationId: string): Promise<void> {
+  await api.post(`/conversations/${conversationId}/read`);
+}
+
+// ─── Notifications ────────────────────────────────────────────────────────────
+export async function getNotifications(): Promise<import('../types/api.ts').AppNotification[]> {
+  return api.get('/notifications');
+}
+export async function markNotificationRead(id: string): Promise<void> {
+  await api.patch(`/notifications/${id}/read`, {});
+}
+export async function markAllNotificationsRead(): Promise<void> {
+  await api.post('/notifications/read-all');
+}
+export async function deleteNotification(id: string): Promise<void> {
+  await api.delete(`/notifications/${id}`);
+}
+
+// ─── Reports ──────────────────────────────────────────────────────────────────
+export async function createReport(payload: {
+  reportedUserId?: string;
+  reportedRoomId?: string;
+  reportedMessageId?: string;
+  reason: string;
+  description?: string;
+}): Promise<unknown> {
+  return api.post('/reports', payload);
+}
+
+// ─── Polls ────────────────────────────────────────────────────────────────────
+export async function getActivePoll(roomId: string): Promise<import('../types/api.ts').Poll | null> {
+  return api.get(`/rooms/${roomId}/polls/active`);
+}
+export async function createPoll(roomId: string, question: string, options: string[]): Promise<import('../types/api.ts').Poll> {
+  return api.post(`/rooms/${roomId}/polls`, { question, options });
+}
+export async function votePoll(roomId: string, pollId: string, optionId: string): Promise<import('../types/api.ts').Poll> {
+  return api.post(`/rooms/${roomId}/polls/${pollId}/vote`, { optionId });
+}
+export async function closePoll(roomId: string, pollId: string): Promise<import('../types/api.ts').Poll> {
+  return api.post(`/rooms/${roomId}/polls/${pollId}/close`);
+}
+
+// ─── Moderation (room) ────────────────────────────────────────────────────────
+export async function moderateMember(
+  roomId: string,
+  userId: string,
+  action: 'REMOVE' | 'BAN' | 'MUTE' | 'UNMUTE',
+  reason?: string,
+): Promise<void> {
+  await api.post(`/rooms/${roomId}/members/${userId}/moderate`, { action, reason });
+}
+export async function updateMemberRole(roomId: string, userId: string, role: 'HOST' | 'MODERATOR' | 'MEMBER'): Promise<void> {
+  await api.patch(`/rooms/${roomId}/members/${userId}`, { role });
+}
+export async function lockRoom(roomId: string, locked: boolean): Promise<void> {
+  await api.patch(`/rooms/${roomId}/lock`, { locked });
+}
+export async function deleteChatMessage(messageId: string): Promise<void> {
+  await api.delete(`/messages/${messageId}`);
+}
+
+// ─── Admin ────────────────────────────────────────────────────────────────────
+export async function adminStats(): Promise<import('../types/api.ts').AdminStats> {
+  return api.get('/admin/stats');
+}
+export async function adminListUsers(params?: { q?: string; page?: number }): Promise<{ items: import('../types/api.ts').AdminUser[]; total: number }> {
+  const q = params?.q ? `?q=${encodeURIComponent(params.q)}&page=${params.page ?? 1}` : `?page=${params?.page ?? 1}`;
+  return api.get(`/admin/users${q}`);
+}
+export async function adminUpdateUserStatus(userId: string, status: string, reason?: string): Promise<void> {
+  await api.patch(`/admin/users/${userId}/status`, { status, reason });
+}
+export async function adminListRooms(params?: { q?: string; page?: number }): Promise<{ items: Array<Room & { host?: { username: string; displayName: string } }>; total: number }> {
+  const q = params?.q ? `?q=${encodeURIComponent(params.q)}&page=${params.page ?? 1}` : `?page=${params?.page ?? 1}`;
+  return api.get(`/admin/rooms${q}`);
+}
+export async function adminCloseRoom(roomId: string, reason?: string): Promise<void> {
+  await api.patch(`/admin/rooms/${roomId}/close`, { reason });
+}
+export async function adminListReports(params?: { status?: string; page?: number }): Promise<{ items: import('../types/api.ts').AdminReport[]; total: number }> {
+  const q = params?.status ? `?status=${params.status}&page=${params?.page ?? 1}` : `?page=${params?.page ?? 1}`;
+  return api.get(`/admin/reports${q}`);
+}
+export async function adminUpdateReport(reportId: string, status: string, notes?: string): Promise<void> {
+  await api.patch(`/admin/reports/${reportId}`, { status, notes });
+}
+export async function adminAuditLogs(page = 1): Promise<{ items: import('../types/api.ts').AuditLog[]; total: number }> {
+  return api.get(`/admin/audit-logs?page=${page}`);
+}
+
+// ─── WebRTC ───────────────────────────────────────────────────────────────────
+export async function getIceServers(): Promise<{ iceServers: RTCIceServer[] }> {
+  return api.get('/webrtc/config');
+}

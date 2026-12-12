@@ -110,7 +110,8 @@ export function registerRoomEvents(io: IOServer, socket: AuthedSocket): void {
       const state = await buildRoomState(payload.roomId);
 
       if (state) {
-        io.to(payload.roomId).emit('room:member-left', { roomId: payload.roomId, userId });
+        socket.to(payload.roomId).emit('room:member-left', { roomId: payload.roomId, userId });
+        io.to(payload.roomId).emit('webrtc:peer-left', { roomId: payload.roomId, userId });
         io.to(payload.roomId).emit('room:state', state);
       } else {
         // Room closed
@@ -230,6 +231,7 @@ export function registerRoomEvents(io: IOServer, socket: AuthedSocket): void {
           // Promote new host's member record
           const state = await buildRoomState(room.id);
           io.to(room.id).emit('room:member-left', { roomId: room.id, userId });
+          io.to(room.id).emit('webrtc:peer-left', { roomId: room.id, userId });
           io.to(room.id).emit('room:state', state);
           io.to(room.id).emit('room:host-reassigned', {
             roomId: room.id,
@@ -256,6 +258,7 @@ export function registerRoomEvents(io: IOServer, socket: AuthedSocket): void {
           roomId: membership.roomId,
           userId,
         });
+        io.to(membership.roomId).emit('webrtc:peer-left', { roomId: membership.roomId, userId });
 
         // Check empty room
         const count = await prisma.roomMember.count({

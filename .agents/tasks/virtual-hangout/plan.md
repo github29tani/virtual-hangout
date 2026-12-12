@@ -26,12 +26,12 @@ All commands run from `/Users/tanishakumari/game` (repo root). `npm install` is 
 
 - [x] M1 — scaffold + Prisma + auth + shell (FEAT-001) complete
 - [x] M2 — rooms core (FEAT-002) complete
-- [ ] M3 — playback/chat/queue/music (FEAT-003) complete
-- [ ] M4 — WebRTC voice/video/screenshare (FEAT-004) complete
-- [ ] M5 — games + activities (FEAT-005) complete
-- [ ] M6 — social + notifications + dashboard (FEAT-006) complete
-- [ ] M7 — moderation + admin + settings (FEAT-007) complete
-- [ ] M8 — tests + docs (FEAT-008) complete
+- [x] M3 — playback/chat/queue/music (FEAT-003) complete
+- [x] M4 — WebRTC voice/video/screenshare (FEAT-004) complete
+- [x] M5 — games + activities (FEAT-005) complete
+- [x] M6 — social + notifications + dashboard (FEAT-006) complete
+- [x] M7 — moderation + admin + settings (FEAT-007) complete
+- [x] M8 — tests + docs (FEAT-008) complete
 - [ ] Convergence: integration verified, verdict APPROVED
 - [ ] E2E verification run, section-39 completion report written
 
@@ -87,3 +87,4 @@ Greenfield repo — no existing source files were read. Files the plan will crea
 - Docs under `docs/` per §38 — verified by existence review in M8
 
 Build/test commands (created in FEAT-001, used throughout): `npm run build` (tsc server + vite build web), `npm run test` (vitest both workspaces), `npm run dev` (concurrently server :4000 + web :5173), `npm run db:migrate` (prisma migrate deploy). Nothing passes today (no tests exist yet); M1 establishes the baseline.
+2026-12-12 M3-M8 FEAT-003..008 pending-commit

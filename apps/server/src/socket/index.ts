@@ -1,9 +1,15 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server as IOServer, type Socket } from 'socket.io';
-import { corsOrigins } from '../config/env.js';
+import { corsOrigins, env } from '../config/env.js';
 import { verifyAccessToken } from '../services/tokenService.js';
 import { prisma } from '../database/prisma.js';
 import { registerRoomEvents } from './rooms.js';
+import { setupPlaybackEvents } from './playback.js';
+import { setupChatEvents } from './chat.js';
+import { setupWebRTCEvents } from './webrtc.js';
+import { setupGameEvents } from './games.js';
+import { setupSocialEvents } from './social.js';
+import { setupActivityEvents } from './activities.js';
 
 export interface AuthedSocket extends Socket {
   userId?: string;
@@ -11,12 +17,18 @@ export interface AuthedSocket extends Socket {
   role?: string;
 }
 
-/**
- * Socket.IO server with JWT handshake authentication.
- */
 export function createSocketServer(httpServer: HttpServer): IOServer {
   const io = new IOServer(httpServer, {
-    cors: { origin: corsOrigins, credentials: true },
+    cors: {
+      origin: (origin, cb) => {
+        if (!origin || corsOrigins.includes(origin) || origin === `http://localhost:${env.port}`) {
+          cb(null, true);
+        } else {
+          cb(new Error('Not allowed by CORS'));
+        }
+      },
+      credentials: true,
+    },
   });
 
   io.use(async (socket: AuthedSocket, next) => {
@@ -30,7 +42,6 @@ export function createSocketServer(httpServer: HttpServer): IOServer {
       } else if (token?.startsWith('vh_access=')) {
         raw = token.slice('vh_access='.length);
       } else if (token) {
-        // parse cookie header
         const match = /(?:^|;\s*)vh_access=([^;]+)/.exec(token);
         raw = match?.[1];
       }
@@ -48,8 +59,15 @@ export function createSocketServer(httpServer: HttpServer): IOServer {
   });
 
   io.on('connection', (socket: AuthedSocket) => {
+    socket.data.userId = socket.userId;
     socket.emit('hello', { userId: socket.userId, username: socket.username });
     registerRoomEvents(io, socket);
+    setupPlaybackEvents(io, socket);
+    setupChatEvents(io, socket);
+    setupWebRTCEvents(io, socket);
+    setupGameEvents(io, socket);
+    setupSocialEvents(io, socket);
+    setupActivityEvents(io, socket);
   });
 
   return io;

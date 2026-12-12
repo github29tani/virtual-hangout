@@ -2,10 +2,10 @@
   "id": "FEAT-004",
   "type": "feat",
   "description": "WebRTC voice, video, and screen sharing over mesh peer connections with Socket.IO signaling (PRD sections 14, 15, 16). Depends on FEAT-002 (room socket core). Independent of FEAT-003's content features.",
-  "status": "pending",
+  "status": "completed",
   "steps": [
-    "Implement signaling module on the server: webrtc:offer / webrtc:answer / webrtc:ice-candidate relayed only to the target socket within the same room (membership verified), webrtc:peer-left, media:microphone-updated, media:camera-updated, screen:start / screen:stop / screen:presenter-changed — all zod-validated, room-member-only, room settings enforced (voice/video/screenshare toggles).",
-    "Implement web client peer manager: mesh of RTCPeerConnections (one per peer), ICE config built from env (STUN defaults; TURN_URL/USERNAME/CREDENTIAL — when TURN unset show a truthful connection-quality notice, never claim TURN), offer/answer negotiation, ICE trickle, renegotiation on track add, close + remove all tracks/peers on leave, page unload, and server peer-left.",
+    "Implement signaling module on the server: webrtc:offer / webrtc:answer / webrtc:ice-candidate relayed only to the target socket within the same room (membership verified), webrtc:peer-left, media:microphone-updated, media:camera-updated, screen:start / screen:stop / screen:presenter-changed \u2014 all zod-validated, room-member-only, room settings enforced (voice/video/screenshare toggles).",
+    "Implement web client peer manager: mesh of RTCPeerConnections (one per peer), ICE config built from env (STUN defaults; TURN_URL/USERNAME/CREDENTIAL \u2014 when TURN unset show a truthful connection-quality notice, never claim TURN), offer/answer negotiation, ICE trickle, renegotiation on track add, close + remove all tracks/peers on leave, page unload, and server peer-left.",
     "Implement voice: join/leave voice buttons (per room settings), getUserMedia({audio}) with permission-denied error state, mute/unmute (track.enabled), audio device selection where navigator.mediaDevices permits, speaking detection via WebAudio analyser, per-participant speaking/mic indicators, connection status UI.",
     "Implement video: camera on/off, device selection, video tiles in participant area with grid view, speaker-focused view, minimized panel; graceful no-camera participants; active-speaker highlight.",
     "Implement screenshare: getDisplayMedia (screen/window/tab), share stream to peers, presenter indicator, main-stage shared-screen view, stop handling (button + stream 'ended' event), host/moderator permission to stop someone's share, only one presenter at a time (presenter-changed).",

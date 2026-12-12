@@ -53,7 +53,7 @@ model User {
   bans           RoomBan[]       @relation("RoomBannedUser")
   messages       Message[]
   reactions      MessageReaction[]
-  queueItems     QueueItem[]
+  queueItems     QueueItem[]     @relation("QueueAdder")
   friendshipsReq Friendship[]   @relation("FriendRequester")
   friendshipsRec Friendship[]   @relation("FriendReceiver")
   convMembers    ConversationMember[]
@@ -142,6 +142,7 @@ model Room {
   members        RoomMember[]
   invitations    RoomInvitation[]
   bans           RoomBan[]
+  settings       RoomSettings?
   playback       PlaybackState?
   queueItems     QueueItem[]
   messages       Message[]
@@ -160,6 +161,7 @@ model RoomMember {
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   role     String   @default("MEMBER") // HOST | MODERATOR | MEMBER
   status   String   @default("ACTIVE") // ACTIVE | REMOVED | LEFT
+  mutedUntil DateTime? // set by moderators; remote clients must not play this member's audio
   joinedAt DateTime @default(now())
   leftAt   DateTime?
   kickedAt DateTime?
@@ -201,31 +203,52 @@ model RoomBan {
 
 // ---------- Playback & queue ----------
 
+model RoomSettings {
+  id                            String  @id @default(cuid())
+  roomId                        String  @unique
+  room                          Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  enableChat                    Boolean @default(true)
+  enableVoice                   Boolean @default(true)
+  enableVideo                   Boolean @default(true)
+  enableScreenShare             Boolean @default(true)
+  enableReactions               Boolean @default(true)
+  enableGames                   Boolean @default(true)
+  enableMusic                   Boolean @default(true)
+  allowParticipantPlaybackControl Boolean @default(false)
+  allowGuests                   Boolean @default(false)
+  requireHostApproval           Boolean @default(false)
+  language                      String  @default("en")
+}
+
 model PlaybackState {
-  id          String   @id @default(cuid())
-  roomId      String   @unique
-  room        Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  mediaUrl    String?
-  mediaType   String?  // youtube | direct-video | direct-audio
-  title       String?
-  currentTime Float    @default(0)
-  isPlaying   Boolean  @default(false)
+  id           String   @id @default(cuid())
+  roomId       String   @unique
+  room         Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  mediaUrl     String?
+  mediaType    String?
+  mediaTitle   String?
+  currentTime  Float    @default(0)
+  isPlaying    Boolean  @default(false)
+  volume       Int      @default(100)
+  playbackRate Float    @default(1)
   updatedAt    DateTime @updatedAt
 }
 
 model QueueItem {
-  id        String   @id @default(cuid())
-  roomId    String
-  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  mediaUrl  String
-  mediaType String
-  title     String?
-  position  Int
-  addedBy   String
-  adder     User     @relation(fields: [addedBy], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  id          String   @id @default(cuid())
+  roomId      String
+  room        Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  mediaUrl    String
+  mediaType   String
+  title       String
+  thumbnail   String?
+  duration    Int?
+  position    Int
+  votes       Int      @default(0)
+  addedBy     String
+  addedByUser User     @relation("QueueAdder", fields: [addedBy], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
 
-  @@unique([roomId, position])
   @@index([roomId])
 }
 
@@ -239,7 +262,8 @@ model Message {
   room        Room?     @relation(fields: [roomId], references: [id], onDelete: Cascade)
   recipientId String?
   content     String
-  type        String    @default("TEXT") // TEXT | SYSTEM | EMBED
+  type        String    @default("TEXT")
+  replyToId   String?
   createdAt   DateTime  @default(now())
   deletedAt   DateTime?
   reactions   MessageReaction[]
@@ -281,6 +305,7 @@ model Friendship {
 model Conversation {
   id        String              @id @default(cuid())
   createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
   members   ConversationMember[]
   messages  DirectMessage[]
 
@@ -316,10 +341,11 @@ model Notification {
   id        String    @id @default(cuid())
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type      String // FRIEND_REQUEST | FRIEND_ACCEPTED | ROOM_INVITE | DM | MENTION | MODERATION
+  type      String
   title     String
   body      String?
   link      String?
+  relatedId String?
   readAt    DateTime?
   createdAt DateTime  @default(now())
 
@@ -410,17 +436,21 @@ model UserBlock {
 }
 
 model UserReport {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   reporterId     String
-  reporter       User     @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
-  reportedUserId String
-  reportedUser   User     @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  reporter       User      @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUserId String?
+  reportedUser   User?     @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  reportedRoomId   String?
+  reportedMessageId String?
   reason         String
-  details        String?
-  status         String   @default("OPEN") // OPEN | RESOLVED | DISMISSED
-  resolution     String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  description    String?
+  status         String    @default("PENDING")
+  notes          String?
+  reviewedAt     DateTime?
+  reviewedBy     String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([status])
   @@index([reportedUserId])

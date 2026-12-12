@@ -2,15 +2,59 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Dark theme (default) */
+  --vh-bg-base: 8 11 20;
+  --vh-bg-secondary: 16 22 37;
+  --vh-card: 21 29 48;
+  --vh-primary: 124 92 255;
+  --vh-primary-soft: 157 133 255;
+  --vh-secondary: 0 212 255;
+  --vh-highlight: 255 79 163;
+  --vh-text-main: 248 250 252;
+  --vh-text-muted: 148 163 184;
+  --vh-success: 34 197 94;
+  --vh-error: 239 68 68;
+  --vh-warning: 245 158 11;
+}
+
+.light {
+  /* Light theme */
+  --vh-bg-base: 241 245 249;
+  --vh-bg-secondary: 255 255 255;
+  --vh-card: 255 255 255;
+  --vh-primary: 109 74 255;
+  --vh-primary-soft: 139 110 255;
+  --vh-secondary: 8 145 178;
+  --vh-highlight: 219 39 119;
+  --vh-text-main: 15 23 42;
+  --vh-text-muted: 71 85 105;
+  --vh-success: 22 163 74;
+  --vh-error: 220 38 38;
+  --vh-warning: 217 119 6;
+}
+
 @layer base {
   html {
     @apply bg-bg-base text-text-main;
+  }
+
+  .light html {
+    color-scheme: light;
+  }
+  html {
+    color-scheme: dark;
   }
 
   *,
   *::before,
   *::after {
     @apply border-white/10;
+  }
+  .light *,
+  .light *::before,
+  .light *::after {
+    @apply border-slate-900/10;
   }
 
   /* Reduced motion support */

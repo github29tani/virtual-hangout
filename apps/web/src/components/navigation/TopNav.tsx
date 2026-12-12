@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { LogOut, Plus, Video } from 'lucide-react';
+import { LogOut, Plus, Video, Bell, Users, MessageCircle, Settings, Shield } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { useToast } from '../layout/Toast.tsx';
 
@@ -28,9 +28,15 @@ export function TopNav() {
           <Link to="/" className="hover:text-text-main transition-colors">
             Home
           </Link>
-          <Link to="/discover" className="hover:text-text-main transition-colors">
-            Discover
-          </Link>
+          {user && (
+            <>
+              <Link to="/discover" className="hover:text-text-main transition-colors">Discover</Link>
+              <Link to="/rooms" className="hover:text-text-main transition-colors">Rooms</Link>
+              <Link to="/friends" className="hover:text-text-main transition-colors">Friends</Link>
+              <Link to="/messages" className="hover:text-text-main transition-colors">Messages</Link>
+              <Link to="/dashboard" className="hover:text-text-main transition-colors">Dashboard</Link>
+            </>
+          )}
           <Link to="/features" className="hover:text-text-main transition-colors">
             Features
           </Link>
@@ -49,8 +55,25 @@ export function TopNav() {
                 <Plus size={14} />
                 Create Room
               </Link>
+              <Link to="/notifications" className="rounded-lg p-2 text-text-muted hover:text-text-main hover:bg-white/5 transition-colors" title="Notifications">
+                <Bell size={16} />
+              </Link>
+              <Link to="/friends" className="sm:hidden rounded-lg p-2 text-text-muted hover:text-text-main" title="Friends">
+                <Users size={16} />
+              </Link>
+              <Link to="/messages" className="sm:hidden rounded-lg p-2 text-text-muted hover:text-text-main" title="Messages">
+                <MessageCircle size={16} />
+              </Link>
+              {user.role === 'ADMIN' && (
+                <Link to="/admin" className="rounded-lg p-2 text-text-muted hover:text-text-main hover:bg-white/5 transition-colors" title="Admin">
+                  <Shield size={16} />
+                </Link>
+              )}
+              <Link to="/settings" className="rounded-lg p-2 text-text-muted hover:text-text-main hover:bg-white/5 transition-colors" title="Settings">
+                <Settings size={16} />
+              </Link>
               <Link
-                to="/dashboard"
+                to={`/profile/${user.username}`}
                 className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-text-muted hover:text-text-main hover:bg-white/5 transition-colors"
               >
                 {user.avatar ? (

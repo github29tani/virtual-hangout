@@ -15,6 +15,12 @@ export const createRoomSchema = z.object({
   gamesEnabled: z.boolean().default(true),
   musicEnabled: z.boolean().default(true),
   screenShareEnabled: z.boolean().default(true),
+  voiceEnabled: z.boolean().default(true),
+  videoEnabled: z.boolean().default(true),
+  reactionsEnabled: z.boolean().default(true),
+  allowParticipantPlaybackControl: z.boolean().default(false),
+  allowGuests: z.boolean().default(false),
+  requireHostApproval: z.boolean().default(false),
   language: z.string().max(10).default('en'),
 });
 
@@ -28,6 +34,12 @@ export const updateRoomSchema = z.object({
   gamesEnabled: z.boolean().optional(),
   musicEnabled: z.boolean().optional(),
   screenShareEnabled: z.boolean().optional(),
+  voiceEnabled: z.boolean().optional(),
+  videoEnabled: z.boolean().optional(),
+  reactionsEnabled: z.boolean().optional(),
+  allowParticipantPlaybackControl: z.boolean().optional(),
+  allowGuests: z.boolean().optional(),
+  requireHostApproval: z.boolean().optional(),
   language: z.string().max(10).optional(),
 });
 
@@ -45,9 +57,11 @@ export const joinByCodeSchema = z.object({
   password: z.string().optional(),
 });
 
-export const roomIdParamSchema = z.object({
-  roomId: z.string().min(1),
-});
+export const roomIdParamSchema = z
+  .object({
+    roomId: z.string().min(1),
+  })
+  .passthrough(); // keep :userId / :itemId / :pollId etc. alongside roomId
 
 export const memberRoleSchema = z.object({
   role: z.enum(['HOST', 'MODERATOR', 'MEMBER']),

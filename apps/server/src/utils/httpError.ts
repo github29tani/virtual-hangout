@@ -28,4 +28,7 @@ export class HttpError extends Error {
   static tooMany(message = 'Too many requests, slow down') {
     return new HttpError(429, 'TOO_MANY_REQUESTS', message);
   }
+  static create(status: number, code: string, message: string) {
+    return new HttpError(status, code, message);
+  }
 }

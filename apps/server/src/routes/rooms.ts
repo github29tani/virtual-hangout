@@ -24,7 +24,12 @@ import {
   joinByCodeHandler,
   resolveInviteHandler,
   revokeInvitationHandler,
+  moderateMemberHandler,
 } from '../controllers/roomController.js';
+import { getPlaybackState, updatePlaybackState } from '../controllers/playbackController.js';
+import { getQueue, addQueueItem, removeQueueItem, reorderQueueItem, voteQueueItem } from '../controllers/queueController.js';
+import { getMessages, createMessage, deleteMessage } from '../controllers/chatController.js';
+import { createPoll, getActivePoll, votePoll, closePoll } from '../controllers/pollController.js';
 import { z } from 'zod';
 
 const router = Router();
@@ -104,6 +109,21 @@ router.patch(
   },
 );
 
+// Moderation: remove / ban / mute / unmute a member
+router.post(
+  '/:roomId/members/:userId/moderate',
+  validate(roomIdParamSchema, 'params'),
+  validate(
+    z.object({
+      action: z.enum(['REMOVE', 'BAN', 'MUTE', 'UNMUTE']),
+      reason: z.string().max(500).optional(),
+    }),
+  ),
+  (req, res, next) => {
+    moderateMemberHandler(req as Parameters<typeof moderateMemberHandler>[0], res).catch(next);
+  },
+);
+
 router.post(
   '/:roomId/transfer-host',
   validate(roomIdParamSchema, 'params'),
@@ -122,5 +142,75 @@ router.post(
     createInvitationHandler(req as Parameters<typeof createInvitationHandler>[0], res).catch(next);
   },
 );
+
+// ─── Playback & Queue ─────────────────────────────────────────────────────────
+router.get('/:roomId/playback', validate(roomIdParamSchema, 'params'), (req, res, next) => {
+  getPlaybackState(req as any, res).catch(next);
+});
+
+router.patch('/:roomId/playback', validate(roomIdParamSchema, 'params'), (req, res, next) => {
+  updatePlaybackState(req as any, res).catch(next);
+});
+
+router.get('/:roomId/queue', validate(roomIdParamSchema, 'params'), (req, res, next) => {
+  getQueue(req as any, res).catch(next);
+});
+
+router.post('/:roomId/queue', validate(roomIdParamSchema, 'params'), (req, res, next) => {
+  addQueueItem(req as any, res).catch(next);
+});
+
+router.delete('/:roomId/queue/:itemId', validate(roomIdParamSchema, 'params'), (req, res, next) => {
+  removeQueueItem(req as any, res).catch(next);
+});
+
+router.patch('/:roomId/queue/:itemId', validate(roomIdParamSchema, 'params'), (req, res, next) => {
+  reorderQueueItem(req as any, res).catch(next);
+});
+
+router.post('/:roomId/queue/:itemId/vote', validate(roomIdParamSchema, 'params'), (req, res, next) => {
+  voteQueueItem(req as any, res).catch(next);
+});
+
+// ─── Chat ─────────────────────────────────────────────────────────────────────
+router.get('/:roomId/messages', validate(roomIdParamSchema, 'params'), (req, res, next) => {
+  getMessages(req as any, res).catch(next);
+});
+
+router.post('/:roomId/messages', validate(roomIdParamSchema, 'params'), (req, res, next) => {
+  createMessage(req as any, res).catch(next);
+});
+
+// ─── Polls ────────────────────────────────────────────────────────────────────
+router.get('/:roomId/polls/active', validate(roomIdParamSchema, 'params'), (req, res, next) => {
+  getActivePoll(req as any, res).catch(next);
+});
+
+router.post(
+  '/:roomId/polls',
+  validate(roomIdParamSchema, 'params'),
+  validate(
+    z.object({
+      question: z.string().min(1).max(300),
+      options: z.array(z.string().min(1).max(120)).min(2).max(8),
+    }),
+  ),
+  (req, res, next) => {
+    createPoll(req as any, res).catch(next);
+  },
+);
+
+router.post(
+  '/:roomId/polls/:pollId/vote',
+  validate(roomIdParamSchema, 'params'),
+  validate(z.object({ optionId: z.string().min(1) })),
+  (req, res, next) => {
+    votePoll(req as any, res).catch(next);
+  },
+);
+
+router.post('/:roomId/polls/:pollId/close', validate(roomIdParamSchema, 'params'), (req, res, next) => {
+  closePoll(req as any, res).catch(next);
+});
 
 export default router;
