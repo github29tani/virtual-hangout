@@ -7,7 +7,9 @@ export const REFRESH_COOKIE = 'vh_refresh';
 export function setAuthCookies(res: Response, accessToken: string, refreshToken: string): void {
   const base = {
     httpOnly: true,
-    sameSite: 'lax' as const,
+    // 'none' in production so the SPA can be hosted on a different origin
+    // (e.g. Netlify) than the API; Secure is already set when isProd.
+    sameSite: (env.isProd ? 'none' : 'lax') as 'none' | 'lax',
     secure: env.isProd,
     path: '/',
   };
