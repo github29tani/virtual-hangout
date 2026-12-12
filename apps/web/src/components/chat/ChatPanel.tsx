@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Send, Smile, Reply, Trash2, X } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore.ts';
 import { getSocket } from '../../services/socket.ts';
+import { apiUrl } from '../../services/api.ts';
 
 interface ChatMessage {
   id: string;
@@ -31,7 +32,7 @@ export function ChatPanel({ roomId }: Props) {
 
   // Load history
   useEffect(() => {
-    fetch(`/api/v1/rooms/${roomId}/messages`, { credentials: 'include' })
+    fetch(apiUrl(`/rooms/${roomId}/messages`), { credentials: 'include' })
       .then((r) => r.json())
       .then((d) => { if (d.success) setMessages(d.data); });
   }, [roomId]);
@@ -99,7 +100,7 @@ export function ChatPanel({ roomId }: Props) {
   };
 
   const deleteMessage = (messageId: string) => {
-    fetch(`/api/v1/messages/${messageId}`, { method: 'DELETE', credentials: 'include' })
+    fetch(apiUrl(`/messages/${messageId}`), { method: 'DELETE', credentials: 'include' })
       .then((r) => r.json())
       .then((d) => { if (d.success) setMessages((p) => p.filter((m) => m.id !== messageId)); });
   };

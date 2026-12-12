@@ -2,6 +2,11 @@ import type { ApiResponse, User, Room, RoomMember, RoomInvitation } from '../typ
 
 const BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
+/** Absolute API URL for raw fetch() call sites. */
+export function apiUrl(path: string): string {
+  return `${BASE_URL}${path}`;
+}
+
 class ApiError extends Error {
   code: string;
   status: number;

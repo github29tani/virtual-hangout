@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Trash2, ThumbsUp } from 'lucide-react';
 import { getSocket } from '../../services/socket.ts';
+import { apiUrl } from '../../services/api.ts';
 
 interface QueueItem {
   id: string;
@@ -22,7 +23,7 @@ export function QueuePanel({ roomId, canControl }: Props) {
   const [loading, setLoading] = useState(false);
 
   const fetchQueue = () =>
-    fetch(`/api/v1/rooms/${roomId}/queue`, { credentials: 'include' })
+    fetch(apiUrl(`/rooms/${roomId}/queue`), { credentials: 'include' })
       .then((r) => r.json())
       .then((d) => { if (d.success) setQueue(d.data); });
 
@@ -41,7 +42,7 @@ export function QueuePanel({ roomId, canControl }: Props) {
     if (!url || loading) return;
     setLoading(true);
     const type = url.match(/youtube|youtu\.be/) ? 'VIDEO' : url.match(/\.(mp4|webm)/) ? 'VIDEO' : 'LINK';
-    await fetch(`/api/v1/rooms/${roomId}/queue`, {
+    await fetch(apiUrl(`/rooms/${roomId}/queue`), {
       method: 'POST', credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mediaUrl: url, mediaType: type, title: titleInput || url }),
@@ -53,12 +54,12 @@ export function QueuePanel({ roomId, canControl }: Props) {
   };
 
   const removeItem = async (itemId: string) => {
-    await fetch(`/api/v1/rooms/${roomId}/queue/${itemId}`, { method: 'DELETE', credentials: 'include' });
+    await fetch(apiUrl(`/rooms/${roomId}/queue/${itemId}`), { method: 'DELETE', credentials: 'include' });
     fetchQueue();
   };
 
   const voteItem = async (itemId: string) => {
-    await fetch(`/api/v1/rooms/${roomId}/queue/${itemId}/vote`, { method: 'POST', credentials: 'include' });
+    await fetch(apiUrl(`/rooms/${roomId}/queue/${itemId}/vote`), { method: 'POST', credentials: 'include' });
     fetchQueue();
   };
 

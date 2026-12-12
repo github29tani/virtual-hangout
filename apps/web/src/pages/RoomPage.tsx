@@ -6,7 +6,7 @@ import {
   MessageSquare, X, Copy, Check, ListVideo,
   BarChart3, Dices,
 } from 'lucide-react';
-import { getRoom, getRoomMembers, leaveRoom, createInvitation } from '../services/api.ts';
+import { getRoom, getRoomMembers, leaveRoom, createInvitation, apiUrl } from '../services/api.ts';
 import { useAuthStore } from '../stores/authStore.ts';
 import { useRoomStore } from '../stores/roomStore.ts';
 import {
@@ -105,7 +105,7 @@ export default function RoomPage() {
         });
 
         // Fetch playback state
-        const pbRes = await fetch(`/api/v1/rooms/${roomId}/playback`, { credentials: 'include' });
+        const pbRes = await fetch(apiUrl(`/rooms/${roomId}/playback`), { credentials: 'include' });
         const pbData = await pbRes.json();
         if (mounted && pbData.success) setPlaybackState(pbData.data);
 
