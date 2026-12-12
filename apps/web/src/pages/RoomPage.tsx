@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Crown, Shield, Users, Share2, Settings, LogOut,
@@ -10,7 +10,7 @@ import { getRoom, getRoomMembers, leaveRoom, createInvitation } from '../service
 import { useAuthStore } from '../stores/authStore.ts';
 import { useRoomStore } from '../stores/roomStore.ts';
 import {
-  connectSocket,
+  connectSocket, getSocket,
   socketJoinRoom, socketLeaveRoom,
   onRoomState, onRoomMemberJoined, onRoomMemberLeft,
   onRoomClosed, onRoomHostReassigned,
@@ -67,6 +67,7 @@ export default function RoomPage() {
   const [inviteCode, setInviteCode] = useState('');
   const [copied, setCopied] = useState(false);
   const [playbackState, setPlaybackState] = useState<any>(null);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isHost = currentRoom?.hostId === user?.id;
   const myMember = members.find((m) => m.userId === user?.id);
@@ -125,10 +126,25 @@ export default function RoomPage() {
       onRoomHostReassigned(({ newHostId }) => { if (mounted) updateHostId(newHostId); }),
     ];
 
+    // Cancel any pending unmount-leave (StrictMode remounts effects in dev).
+    if (leaveTimer.current) { clearTimeout(leaveTimer.current); leaveTimer.current = null; }
+
+    // Re-join the room channel after a socket reconnect — the server marks
+    // memberships LEFT on disconnect, and joinRoom reactivates them.
+    const socket = getSocket();
+    const rejoin = () => { void socketJoinRoom(roomId!).catch(() => {}); };
+    socket.on('connect', rejoin);
+
     return () => {
       mounted = false;
       unsubs.forEach((u) => u());
-      socketLeaveRoom(roomId!).catch(() => {});
+      socket.off('connect', rejoin);
+      // Debounce the leave: React StrictMode runs cleanup+setup back-to-back
+      // in dev, and an immediate leave would close a solo room server-side.
+      leaveTimer.current = setTimeout(() => {
+        leaveTimer.current = null;
+        socketLeaveRoom(roomId!).catch(() => {});
+      }, 500);
     };
   }, [roomId, user]);
 

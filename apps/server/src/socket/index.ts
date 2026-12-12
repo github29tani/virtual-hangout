@@ -34,16 +34,16 @@ export function createSocketServer(httpServer: HttpServer): IOServer {
   io.use(async (socket: AuthedSocket, next) => {
     try {
       const token =
-        (socket.handshake.auth?.token as string | undefined) ??
+        (socket.handshake.auth?.token as string | undefined) ||
         (socket.handshake.headers.cookie as string | undefined);
-      let raw: string | undefined = token;
-      if (token && !token.includes(' ')) {
-        raw = token;
-      } else if (token?.startsWith('vh_access=')) {
-        raw = token.slice('vh_access='.length);
+      let raw: string | undefined;
+      if (token?.startsWith('vh_access=')) {
+        raw = token.slice('vh_access='.length).split(';')[0].trim();
       } else if (token) {
         const match = /(?:^|;\s*)vh_access=([^;]+)/.exec(token);
-        raw = match?.[1];
+        raw = match?.[1] ?? token;
+      } else {
+        raw = token;
       }
       if (!raw) return next(new Error('Unauthorized'));
       const payload = verifyAccessToken(raw);

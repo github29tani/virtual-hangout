@@ -260,17 +260,10 @@ export function registerRoomEvents(io: IOServer, socket: AuthedSocket): void {
         });
         io.to(membership.roomId).emit('webrtc:peer-left', { roomId: membership.roomId, userId });
 
-        // Check empty room
-        const count = await prisma.roomMember.count({
-          where: { roomId: membership.roomId, status: 'ACTIVE' },
-        });
-        if (count === 0) {
-          await prisma.room.update({
-            where: { id: membership.roomId },
-            data: { status: 'CLOSED' },
-          });
-          io.to(membership.roomId).emit('room:closed', { roomId: membership.roomId });
-        }
+        // NOTE: do not close the room here — a transient disconnect must not
+        // permanently kill the room. The client re-joins on reconnect and
+        // joinRoom reactivates the membership. Rooms close on explicit leave
+        // (room:leave / REST leave) when the last member departs.
       }
     } catch {
       // Disconnect cleanup errors should not crash anything

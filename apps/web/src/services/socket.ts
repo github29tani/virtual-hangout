@@ -15,7 +15,7 @@ export function getSocket(): Socket {
       autoConnect: false,
       auth: (cb) => {
         // Send token from cookie if available (extracted by the socket middleware)
-        cb({ token: connectToken ?? '' });
+        cb(connectToken ? { token: connectToken } : {});
       },
     });
   }

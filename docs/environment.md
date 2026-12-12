@@ -15,3 +15,9 @@ Copy `.env.example` to `.env` (repo root or `apps/server/.env`) and fill in:
 | `TURN_URL` `TURN_USERNAME` `TURN_CREDENTIAL` | for NAT traversal | TURN server for WebRTC (see external-services.md) |
 
 Access tokens live 15 min; refresh tokens 30 days, rotated on `/auth/refresh`.
+
+## Frontend (`apps/web/.env`)
+
+| Variable | Description |
+|---|---|
+| `VITE_SOCKET_URL` | Socket.IO server URL. Dev default in repo: `http://localhost:4000` (bypasses the Vite WS proxy, which drops upgrades). Leave unset in production — sockets use the same origin as the SPA. |
