@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Play, Pause, Volume2, VolumeX, Maximize, SkipForward, AlertCircle } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, Maximize, SkipForward, AlertCircle, ExternalLink } from 'lucide-react';
 import { getSocket } from '../../services/socket.ts';
 
 interface PlaybackState {
@@ -186,13 +186,25 @@ export function VideoPlayer({ roomId, canControl, initialState }: Props) {
         ) : isYouTube ? (
           <div id="yt-player" className="w-full h-full" />
         ) : isLink ? (
-          <iframe
-            src={state.mediaUrl!}
-            title={state.mediaTitle ?? 'Shared link'}
-            className="w-full h-full border-0"
-            sandbox="allow-scripts allow-same-origin allow-presentation"
-            allow="autoplay; encrypted-media; picture-in-picture"
-          />
+          <>
+            <iframe
+              src={state.mediaUrl!}
+              title={state.mediaTitle ?? 'Shared link'}
+              className="w-full h-full border-0"
+              sandbox="allow-scripts allow-same-origin allow-presentation"
+              allow="autoplay; encrypted-media; picture-in-picture"
+            />
+            <a
+              href={state.mediaUrl!}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="absolute top-3 right-3 z-10 flex items-center gap-1.5 bg-black/70 hover:bg-black/90 text-white text-xs font-medium px-3 py-1.5 rounded-full backdrop-blur transition-colors"
+              title="This site may block embedding — open it in a new tab instead"
+            >
+              <ExternalLink size={12} />
+              Open in new tab
+            </a>
+          </>
         ) : (
           <video
             ref={videoRef}
