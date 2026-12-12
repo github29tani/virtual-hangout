@@ -22,6 +22,7 @@ export default {
         },
         success: '#22C55E',
         error: '#EF4444',
+        warning: '#F59E0B',
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],

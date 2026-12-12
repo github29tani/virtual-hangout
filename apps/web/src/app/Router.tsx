@@ -21,6 +21,10 @@ import { CommunityGuidelines } from '../pages/CommunityGuidelines.tsx';
 import { Features } from '../pages/Features.tsx';
 import { About } from '../pages/About.tsx';
 import { Discover } from '../pages/Discover.tsx';
+import { CreateRoom } from '../pages/CreateRoom.tsx';
+import { RoomPage } from '../pages/RoomPage.tsx';
+import { RoomSettings } from '../pages/RoomSettings.tsx';
+import { JoinRoom } from '../pages/JoinRoom.tsx';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 1000 * 60, retry: 1 } },
@@ -77,11 +81,18 @@ export function AppRouter() {
                     <Route path="/community-guidelines" element={<CommunityGuidelines />} />
                     <Route path="/discover" element={<Discover />} />
 
+                    {/* Invite / join by code */}
+                    <Route path="/join/:code" element={<JoinRoom />} />
+
                     {/* Auth-required */}
                     <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
 
+                    {/* Rooms */}
+                    <Route path="/rooms/create" element={<RequireAuth><CreateRoom /></RequireAuth>} />
+                    <Route path="/rooms/:roomId/settings" element={<RequireAuth><RoomSettings /></RequireAuth>} />
+                    <Route path="/rooms/:roomId" element={<RequireAuth><RoomPage /></RequireAuth>} />
+
                     {/* Stubs for routes implemented in later FEATs */}
-                    <Route path="/rooms/*" element={<RequireAuth><PageLoader /></RequireAuth>} />
                     <Route path="/profile/:username" element={<PageLoader />} />
                     <Route path="/profile/edit" element={<RequireAuth><PageLoader /></RequireAuth>} />
                     <Route path="/friends" element={<RequireAuth><PageLoader /></RequireAuth>} />

@@ -3,6 +3,7 @@ import { Server as IOServer, type Socket } from 'socket.io';
 import { corsOrigins } from '../config/env.js';
 import { verifyAccessToken } from '../services/tokenService.js';
 import { prisma } from '../database/prisma.js';
+import { registerRoomEvents } from './rooms.js';
 
 export interface AuthedSocket extends Socket {
   userId?: string;
@@ -11,8 +12,7 @@ export interface AuthedSocket extends Socket {
 }
 
 /**
- * Socket.IO server with JWT handshake authentication. Event registration
- * per domain is added by later features (rooms, chat, playback, ...).
+ * Socket.IO server with JWT handshake authentication.
  */
 export function createSocketServer(httpServer: HttpServer): IOServer {
   const io = new IOServer(httpServer, {
@@ -49,6 +49,7 @@ export function createSocketServer(httpServer: HttpServer): IOServer {
 
   io.on('connection', (socket: AuthedSocket) => {
     socket.emit('hello', { userId: socket.userId, username: socket.username });
+    registerRoomEvents(io, socket);
   });
 
   return io;

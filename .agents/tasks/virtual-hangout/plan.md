@@ -25,7 +25,7 @@ All commands run from `/Users/tanishakumari/game` (repo root). `npm install` is 
 ## Progress checklist (coder updates after each milestone)
 
 - [x] M1 — scaffold + Prisma + auth + shell (FEAT-001) complete
-- [ ] M2 — rooms core (FEAT-002) complete
+- [x] M2 — rooms core (FEAT-002) complete
 - [ ] M3 — playback/chat/queue/music (FEAT-003) complete
 - [ ] M4 — WebRTC voice/video/screenshare (FEAT-004) complete
 - [ ] M5 — games + activities (FEAT-005) complete

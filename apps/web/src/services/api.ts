@@ -1,4 +1,4 @@
-import type { ApiResponse, User } from '../types/api.ts';
+import type { ApiResponse, User, Room, RoomMember, RoomInvitation } from '../types/api.ts';
 
 const BASE_URL = '/api/v1';
 
@@ -88,4 +88,93 @@ export async function updateProfile(data: Record<string, unknown>): Promise<{ us
 
 export async function searchUsers(q: string): Promise<{ users: User[] }> {
   return api.get(`/users/search?q=${encodeURIComponent(q)}`);
+}
+
+// ─── Rooms ───────────────────────────────────────────────────────────────────
+
+export interface CreateRoomPayload {
+  name: string;
+  description?: string;
+  type: Room['type'];
+  visibility: Room['visibility'];
+  password?: string;
+  maxParticipants?: number;
+  chatEnabled?: boolean;
+  gamesEnabled?: boolean;
+  musicEnabled?: boolean;
+  screenShareEnabled?: boolean;
+  language?: string;
+}
+
+export async function createRoom(payload: CreateRoomPayload): Promise<{ room: Room }> {
+  return api.post('/rooms', payload);
+}
+
+export async function listRooms(params?: {
+  type?: string;
+  search?: string;
+  language?: string;
+  page?: number;
+  limit?: number;
+}): Promise<{ rooms: Room[] }> {
+  const query = params
+    ? '?' +
+      Object.entries(params)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+        .join('&')
+    : '';
+  return api.get(`/rooms${query}`);
+}
+
+export async function getRoom(roomId: string): Promise<{ room: Room }> {
+  return api.get(`/rooms/${roomId}`);
+}
+
+export async function updateRoom(
+  roomId: string,
+  payload: Partial<CreateRoomPayload>,
+): Promise<{ room: Room }> {
+  return api.patch(`/rooms/${roomId}`, payload);
+}
+
+export async function deleteRoom(roomId: string): Promise<void> {
+  await api.delete(`/rooms/${roomId}`);
+}
+
+export async function joinRoom(
+  roomId: string,
+  payload: { password?: string } = {},
+): Promise<{ member: RoomMember }> {
+  return api.post(`/rooms/${roomId}/join`, payload);
+}
+
+export async function leaveRoom(roomId: string): Promise<void> {
+  await api.post(`/rooms/${roomId}/leave`);
+}
+
+export async function getRoomMembers(roomId: string): Promise<{ members: RoomMember[] }> {
+  return api.get(`/rooms/${roomId}/members`);
+}
+
+export async function createInvitation(
+  roomId: string,
+  payload: { expiresInHours?: number; maxUses?: number } = {},
+): Promise<{ invitation: RoomInvitation }> {
+  return api.post(`/rooms/${roomId}/invitations`, payload);
+}
+
+export async function joinByCode(
+  code: string,
+  password?: string,
+): Promise<{ member: RoomMember; room: Room }> {
+  return api.post('/rooms/join-by-code', { code, password });
+}
+
+export async function resolveInviteCode(code: string): Promise<{ room: Room }> {
+  return api.get(`/rooms/invite/${code}`);
+}
+
+export async function transferHost(roomId: string, userId: string): Promise<void> {
+  await api.post(`/rooms/${roomId}/transfer-host`, { userId });
 }

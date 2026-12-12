@@ -29,3 +29,59 @@ export interface User {
     notificationPreferences: Record<string, boolean>;
   };
 }
+
+export type RoomType = 'WATCH_PARTY' | 'MUSIC' | 'HANGOUT' | 'GAMING' | 'SCREEN_SHARE';
+export type RoomVisibility = 'PUBLIC' | 'PRIVATE';
+export type RoomStatus = 'ACTIVE' | 'LOCKED' | 'CLOSED';
+export type MemberRole = 'HOST' | 'MODERATOR' | 'MEMBER';
+
+export interface Room {
+  id: string;
+  name: string;
+  description: string | null;
+  type: RoomType;
+  visibility: RoomVisibility;
+  hasPassword: boolean;
+  hostId: string;
+  host?: Pick<User, 'id' | 'username' | 'displayName' | 'avatar'>;
+  maxParticipants: number;
+  status: RoomStatus;
+  chatEnabled: boolean;
+  gamesEnabled: boolean;
+  musicEnabled: boolean;
+  screenShareEnabled: boolean;
+  language: string;
+  participantCount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RoomMember {
+  id: string;
+  userId: string;
+  role: MemberRole;
+  joinedAt: string;
+  user: Pick<User, 'id' | 'username' | 'displayName' | 'avatar'>;
+}
+
+export interface RoomInvitation {
+  id: string;
+  code: string;
+  roomId: string;
+  expiresAt: string;
+  maxUses: number;
+  uses: number;
+  url: string;
+}
+
+export interface RoomState {
+  roomId: string;
+  name: string;
+  type: RoomType;
+  visibility: RoomVisibility;
+  status: RoomStatus;
+  hostId: string;
+  maxParticipants: number;
+  members: RoomMember[];
+}
+

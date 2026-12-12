@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "feat",
   "description": "Rooms core (PRD sections 10, 21, 23): room CRUD and settings, membership and lifecycle (presence, host transfer, deterministic reassignment on host disconnect, removal, lock, close, reconnection, empty-room cleanup), invitations with codes/URLs/expiry/max-uses, Socket.IO room events with membership+permission checks, room UI, discovery page. Depends on FEAT-001.",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "Implement rooms service + REST per PRD section 28: POST/GET/GET :id/PATCH/DELETE /api/v1/rooms (create validates all section-10.1 settings incl. type, visibility, password hash, maxParticipants, feature toggles), POST /:roomId/join (enforces visibility, password, capacity, ban list, host approval for restricted rooms), POST /:roomId/leave, GET /:roomId/members, POST /:roomId/invitations. Host-only PATCH/DELETE verified server-side; room password never returned in GET.",
     "Implement room lifecycle: RoomMember join/leave, host transfer (PATCH members role or explicit endpoint), deterministic host reassignment (earliest-joined remaining member with MEMBER role) on host socket disconnect, room locking, room closure, marking rooms ended when last member leaves (empty-room cleanup), reconnection re-attach (socket recovery window by userId).",
@@ -27,5 +27,5 @@
     "npm run dev and run journey C manually: invitation URL -> auth -> join -> room state received"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "Implemented: apps/server/src/services/roomService.ts, apps/server/src/controllers/roomController.ts, apps/server/src/routes/rooms.ts, apps/server/src/validators/rooms.ts, apps/server/src/socket/rooms.ts (registered in socket/index.ts), apps/server/src/tests/rooms.test.ts. Frontend: apps/web/src/pages/CreateRoom.tsx, apps/web/src/pages/RoomPage.tsx, apps/web/src/pages/RoomSettings.tsx, apps/web/src/pages/JoinRoom.tsx, apps/web/src/pages/Discover.tsx (enhanced), apps/web/src/stores/roomStore.ts, apps/web/src/services/socket.ts, apps/web/src/types/api.ts (extended with Room types). Rate limiter disabled in test mode (NODE_ENV=test) to prevent 429s during test runs. Feature toggles + language stored in room description field via JSON prefix (META_PREFIX). FEAT-003 can use: roomService.getMembership(), can(), isHost(), isModerator(), isMember() helpers; socket rooms.ts for membership checks. The /rooms/invite/:code and /rooms/join-by-code REST endpoints are live; /join/:code frontend route renders JoinRoom.tsx."
 }
