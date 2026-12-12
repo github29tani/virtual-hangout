@@ -62,7 +62,7 @@ export default function RoomPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<PanelTab>('chat');
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 640);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteCode, setInviteCode] = useState('');
   const [copied, setCopied] = useState(false);
@@ -253,7 +253,7 @@ export default function RoomPage() {
       </div>
 
       {/* Body */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden relative">
         {/* Main stage */}
         <div className="flex-1 flex flex-col overflow-hidden min-w-0">
           {/* Stage content */}
@@ -295,9 +295,14 @@ export default function RoomPage() {
           )}
         </div>
 
-        {/* Side panel */}
+        {/* Side panel — overlay drawer on mobile, sidebar on sm+ */}
         {panelOpen && (
-          <div className="w-80 flex-shrink-0 flex flex-col border-l border-white/10 bg-bg-secondary">
+          <>
+            <div
+              className="fixed inset-0 bg-black/50 z-20 sm:hidden"
+              onClick={() => setPanelOpen(false)}
+            />
+            <div className="absolute inset-y-0 right-0 z-30 flex w-[85vw] max-w-sm flex-shrink-0 flex-col border-l border-white/10 bg-bg-secondary shadow-2xl sm:static sm:z-auto sm:w-80 sm:max-w-none sm:shadow-none">
             {/* Panel tabs */}
             <div className="flex-shrink-0 flex border-b border-white/10 overflow-x-auto">
               {TABS.map((tab) => (
@@ -375,6 +380,7 @@ export default function RoomPage() {
               )}
             </div>
           </div>
+          </>
         )}
 
         {/* Panel toggle (when closed) */}
