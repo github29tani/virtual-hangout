@@ -41,6 +41,7 @@ export function setupGameEvents(io: Server, socket: Socket) {
 
   socket.on('game:leave', async (data: { roomId: string; sessionId: string }, ack) => {
     try {
+      if (!data?.sessionId) return ack?.({ ok: false, error: 'sessionId is required' });
       const session = await prisma.gameSession.findUnique({ where: { id: data.sessionId } });
       if (!session || session.roomId !== data.roomId) {
         return ack?.({ ok: false, error: 'Session not found' });
@@ -55,6 +56,7 @@ export function setupGameEvents(io: Server, socket: Socket) {
 
   socket.on('game:start', async (data: { roomId: string; sessionId: string }, ack) => {
     try {
+      if (!data?.sessionId) return ack?.({ ok: false, error: 'sessionId is required' });
       const session = await gameEngine.startGame(data.sessionId, userId);
       await emitGameState(io, data.roomId, session.id);
       ack?.({ ok: true, session });
@@ -65,6 +67,7 @@ export function setupGameEvents(io: Server, socket: Socket) {
 
   socket.on('game:move', async (data: { roomId: string; sessionId: string; move: unknown }, ack) => {
     try {
+      if (!data?.sessionId) return ack?.({ ok: false, error: 'sessionId is required' });
       const sessionRow = await prisma.gameSession.findUnique({ where: { id: data.sessionId } });
       if (!sessionRow || sessionRow.roomId !== data.roomId) {
         return ack?.({ ok: false, error: 'Session not found' });
@@ -82,6 +85,7 @@ export function setupGameEvents(io: Server, socket: Socket) {
 
   socket.on('game:restart', async (data: { roomId: string; sessionId: string }, ack) => {
     try {
+      if (!data?.sessionId) return ack?.({ ok: false, error: 'sessionId is required' });
       const sessionRow = await prisma.gameSession.findUnique({ where: { id: data.sessionId } });
       if (!sessionRow || sessionRow.roomId !== data.roomId) {
         return ack?.({ ok: false, error: 'Session not found' });
