@@ -4,7 +4,7 @@ import { corsOrigins, env } from '../config/env.js';
 import { verifyAccessToken } from '../services/tokenService.js';
 import { prisma } from '../database/prisma.js';
 import { registerRoomEvents } from './rooms.js';
-import { setupPlaybackEvents } from './playback.js';
+import { setupPlaybackEvents, startPlaybackSync } from './playback.js';
 import { setupChatEvents } from './chat.js';
 import { setupWebRTCEvents } from './webrtc.js';
 import { setupGameEvents } from './games.js';
@@ -69,6 +69,8 @@ export function createSocketServer(httpServer: HttpServer): IOServer {
     setupSocialEvents(io, socket);
     setupActivityEvents(io, socket);
   });
+
+  startPlaybackSync(io);
 
   return io;
 }

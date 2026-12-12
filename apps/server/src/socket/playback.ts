@@ -2,6 +2,33 @@ import type { Server, Socket } from 'socket.io';
 import { z } from 'zod';
 import { playbackService } from '../services/playbackService.js';
 import { roomService } from '../services/roomService.js';
+import { prisma } from '../database/prisma.js';
+
+const SYNC_INTERVAL_MS = 10_000;
+let syncTimer: NodeJS.Timeout | null = null;
+
+/**
+ * Periodic playback sync: every 10s, push the drift-projected state to every
+ * room with active playback so clients self-correct drift >1.5s.
+ */
+export function startPlaybackSync(io: Server): void {
+  if (syncTimer) return;
+  syncTimer = setInterval(async () => {
+    try {
+      const active = await prisma.playbackState.findMany({
+        where: { isPlaying: true, mediaUrl: { not: null } },
+        select: { roomId: true },
+      });
+      for (const { roomId } of active) {
+        const state = await playbackService.getState(roomId);
+        if (state) io.to(roomId).emit('playback:state', state);
+      }
+    } catch {
+      // Sync tick errors must not crash the server
+    }
+  }, SYNC_INTERVAL_MS);
+  syncTimer.unref?.();
+}
 
 const playSchema = z.object({
   roomId: z.string(),
