@@ -615,7 +615,7 @@ export async function isMemberMuted(roomId: string, userId: string): Promise<boo
  * When host leaves/disconnects: find the earliest-joined remaining ACTIVE member
  * and promote them. If no one is left, close the room.
  */
-export async function handleHostLeft(roomId: string, hostUserId: string, room?: { id: string; hostId: string; status?: string } | null) {
+export async function handleHostLeft(roomId: string, hostUserId: string, room?: { id: string; hostId: string; status?: string } | null, opts?: { closeIfEmpty?: boolean }) {
   const r = room ?? await prisma.room.findUnique({ where: { id: roomId } });
   if (!r || r.status === 'CLOSED') return null;
 
@@ -626,8 +626,12 @@ export async function handleHostLeft(roomId: string, hostUserId: string, room?: 
   });
 
   if (!nextHost) {
-    // No members left — close room
-    await prisma.room.update({ where: { id: roomId }, data: { status: 'CLOSED' } });
+    // No members left. On explicit leave we close the room; on a transient
+    // socket disconnect we keep it open so the host can reconnect — their
+    // membership is reactivated by joinRoom and room.hostId is unchanged.
+    if (opts?.closeIfEmpty !== false) {
+      await prisma.room.update({ where: { id: roomId }, data: { status: 'CLOSED' } });
+    }
     return null;
   }
 

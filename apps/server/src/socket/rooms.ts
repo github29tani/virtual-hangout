@@ -225,7 +225,7 @@ export function registerRoomEvents(io: IOServer, socket: AuthedSocket): void {
           data: { status: 'LEFT', leftAt: new Date() },
         });
 
-        const newHost = await handleHostLeft(room.id, userId, room);
+        const newHost = await handleHostLeft(room.id, userId, room, { closeIfEmpty: false });
 
         if (newHost) {
           // Promote new host's member record

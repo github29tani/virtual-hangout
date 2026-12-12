@@ -23,10 +23,11 @@ export function MediaControls({ roomId, members }: Props) {
   const [camOn, setCamOn] = useState(false);
   const [screenOn, setScreenOn] = useState(false);
   const [permError, setPermError] = useState<string | null>(null);
+  const [peerStreams, setPeerStreams] = useState<Record<string, MediaStream>>({});
+  const [selfStream, setSelfStream] = useState<MediaStream | null>(null);
   const localStream = useRef<MediaStream | null>(null);
   const screenStream = useRef<MediaStream | null>(null);
   const peers = useRef<Map<string, Peer>>(new Map());
-  const localVideoRef = useRef<HTMLVideoElement>(null);
   const iceServers = useRef<RTCIceServer[]>(FALLBACK_ICE);
 
   useEffect(() => {
@@ -40,7 +41,8 @@ export function MediaControls({ roomId, members }: Props) {
     if (existing) return existing.connection;
 
     const pc = new RTCPeerConnection({ iceServers: iceServers.current });
-    peers.current.set(remoteUserId, { userId: remoteUserId, connection: pc });
+    const peer: Peer = { userId: remoteUserId, connection: pc };
+    peers.current.set(remoteUserId, peer);
 
     pc.onicecandidate = (e) => {
       if (e.candidate) {
@@ -49,26 +51,59 @@ export function MediaControls({ roomId, members }: Props) {
     };
 
     pc.ontrack = (e) => {
-      const peer = peers.current.get(remoteUserId);
-      if (peer) {
-        peer.stream = e.streams[0];
-        // Update video element
-        const vid = document.getElementById(`peer-video-${remoteUserId}`) as HTMLVideoElement | null;
-        if (vid) vid.srcObject = e.streams[0];
+      if (!peer.stream) peer.stream = new MediaStream();
+      peer.stream.addTrack(e.track);
+      setPeerStreams((prev) => ({ ...prev, [remoteUserId]: peer.stream! }));
+    };
+
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+        peer.stream?.getTracks().forEach((t) => t.stop());
+        peers.current.delete(remoteUserId);
+        setPeerStreams((prev) => { const n = { ...prev }; delete n[remoteUserId]; return n; });
       }
     };
 
     return pc;
   }, [roomId]);
 
-  // Add local tracks to peer connection
-  const addLocalTracksToPeer = useCallback((pc: RTCPeerConnection) => {
-    if (localStream.current) {
-      localStream.current.getTracks().forEach((track) => {
-        pc.addTrack(track, localStream.current!);
-      });
+  // Push all local tracks (mic/cam/screen) into a peer and (re)negotiate.
+  const negotiateWith = useCallback(async (remoteUserId: string) => {
+    const pc = getOrCreatePeer(remoteUserId);
+    const streams = [localStream.current, screenStream.current].filter(Boolean) as MediaStream[];
+    for (const stream of streams) {
+      for (const track of stream.getTracks()) {
+        const already = pc.getSenders().some((s) => s.track === track);
+        if (!already) pc.addTrack(track, stream);
+      }
     }
-  }, []);
+    // Replace stale senders for tracks that were removed (cam/screen off)
+    for (const sender of pc.getSenders()) {
+      const track = sender.track;
+      if (track && !streams.some((s) => s.getTracks().includes(track))) {
+        await sender.replaceTrack(null);
+      }
+    }
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    getSocket()?.emit('webrtc:offer', { roomId, toUserId: remoteUserId, offer });
+  }, [roomId, getOrCreatePeer]);
+
+  // Offer/renegotiate with every other member (idempotent — new tracks are
+  // pushed inside negotiateWith, so repeat calls are safe).
+  const offerToAll = useCallback(async () => {
+    for (const m of members) {
+      if (m.userId === user?.id) continue;
+      try { await negotiateWith(m.userId); } catch { /* peer may be mid-negotiation */ }
+    }
+  }, [members, user?.id, negotiateWith]);
+
+  // When the member list changes and we already have media, offer to newcomers.
+  useEffect(() => {
+    const hasMedia = !!(localStream.current || screenStream.current);
+    if (!hasMedia) return;
+    void offerToAll();
+  }, [members, offerToAll]);
 
   // Socket signaling
   useEffect(() => {
@@ -76,11 +111,16 @@ export function MediaControls({ roomId, members }: Props) {
     if (!socket) return;
 
     const addressedToMe = (toUserId?: string) => !toUserId || toUserId === user?.id;
+    // Impolite peer ignores rollback-needing offers to avoid glare.
+    const amIPolite = (fromUserId: string) => (user?.id ?? '') < fromUserId;
 
     const onOffer = async ({ fromUserId, toUserId, payload }: { fromUserId: string; toUserId?: string; payload: RTCSessionDescriptionInit }) => {
       if (!addressedToMe(toUserId)) return;
       const pc = getOrCreatePeer(fromUserId);
-      addLocalTracksToPeer(pc);
+      if (pc.signalingState === 'have-local-offer') {
+        if (!amIPolite(fromUserId)) return; // impolite: ignore
+        await pc.setLocalDescription({ type: 'rollback' });
+      }
       await pc.setRemoteDescription(payload);
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
@@ -90,18 +130,27 @@ export function MediaControls({ roomId, members }: Props) {
     const onAnswer = async ({ fromUserId, toUserId, payload }: { fromUserId: string; toUserId?: string; payload: RTCSessionDescriptionInit }) => {
       if (!addressedToMe(toUserId)) return;
       const pc = peers.current.get(fromUserId)?.connection;
-      if (pc) await pc.setRemoteDescription(payload);
+      if (pc && pc.signalingState === 'have-local-offer') {
+        await pc.setRemoteDescription(payload);
+      }
     };
 
     const onIce = async ({ fromUserId, toUserId, payload }: { fromUserId: string; toUserId?: string; payload: RTCIceCandidateInit }) => {
       if (!addressedToMe(toUserId)) return;
       const pc = peers.current.get(fromUserId)?.connection;
-      if (pc) await pc.addIceCandidate(payload);
+      if (pc) {
+        try { await pc.addIceCandidate(payload); } catch { /* candidate arrived early */ }
+      }
     };
 
     const onPeerLeft = ({ userId: leftId }: { userId: string }) => {
       const peer = peers.current.get(leftId);
-      if (peer) { peer.connection.close(); peers.current.delete(leftId); }
+      if (peer) {
+        peer.connection.close();
+        peer.stream?.getTracks().forEach((t) => t.stop());
+        peers.current.delete(leftId);
+        setPeerStreams((prev) => { const n = { ...prev }; delete n[leftId]; return n; });
+      }
     };
 
     socket.on('webrtc:offer', onOffer);
@@ -115,15 +164,17 @@ export function MediaControls({ roomId, members }: Props) {
       socket.off('webrtc:ice-candidate', onIce);
       socket.off('webrtc:peer-left', onPeerLeft);
     };
-  }, [roomId, user?.id, getOrCreatePeer, addLocalTracksToPeer]);
+  }, [roomId, user?.id, getOrCreatePeer]);
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
       localStream.current?.getTracks().forEach((t) => t.stop());
       screenStream.current?.getTracks().forEach((t) => t.stop());
-      peers.current.forEach((p) => p.connection.close());
+      peers.current.forEach((p) => { p.connection.close(); p.stream?.getTracks().forEach((t) => t.stop()); });
       peers.current.clear();
+      setPeerStreams({});
+      setSelfStream(null);
     };
   }, []);
 
@@ -141,17 +192,10 @@ export function MediaControls({ roomId, members }: Props) {
         } else {
           localStream.current.getAudioTracks().forEach((t) => { t.enabled = true; });
         }
+        setSelfStream(localStream.current);
         setMicOn(true);
         getSocket()?.emit('media:microphone-updated', { roomId, muted: false });
-        // Initiate offers to all existing peers
-        for (const member of members) {
-          if (member.userId === user?.id) continue;
-          const pc = getOrCreatePeer(member.userId);
-          addLocalTracksToPeer(pc);
-          const offer = await pc.createOffer();
-          await pc.setLocalDescription(offer);
-          getSocket()?.emit('webrtc:offer', { roomId, toUserId: member.userId, offer });
-        }
+        await offerToAll();
       }
     } catch (e: any) {
       if (e.name === 'NotAllowedError') setPermError('Microphone permission denied');
@@ -163,17 +207,20 @@ export function MediaControls({ roomId, members }: Props) {
     setPermError(null);
     try {
       if (camOn) {
-        localStream.current?.getVideoTracks().forEach((t) => { t.stop(); });
+        localStream.current?.getVideoTracks().forEach((t) => t.stop());
+        localStream.current?.removeTrack(localStream.current.getVideoTracks()[0]);
         setCamOn(false);
-        if (localVideoRef.current) localVideoRef.current.srcObject = null;
+        setSelfStream(localStream.current);
         getSocket()?.emit('media:camera-updated', { roomId, enabled: false });
+        await offerToAll();
       } else {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        stream.getVideoTracks().forEach((t) => localStream.current?.addTrack(t));
-        if (!localStream.current) localStream.current = stream;
-        if (localVideoRef.current) localVideoRef.current.srcObject = localStream.current;
+        if (!localStream.current) localStream.current = new MediaStream();
+        stream.getVideoTracks().forEach((t) => localStream.current!.addTrack(t));
+        setSelfStream(localStream.current);
         setCamOn(true);
         getSocket()?.emit('media:camera-updated', { roomId, enabled: true });
+        await offerToAll();
       }
     } catch (e: any) {
       if (e.name === 'NotAllowedError') setPermError('Camera permission denied');
@@ -189,18 +236,28 @@ export function MediaControls({ roomId, members }: Props) {
         screenStream.current = null;
         setScreenOn(false);
         getSocket()?.emit('screen:stop', { roomId });
+        await offerToAll();
       } else {
-        const stream = await (navigator.mediaDevices as any).getDisplayMedia({ video: true, audio: true });
+        const stream = await (navigator.mediaDevices as any).getDisplayMedia({ video: true });
         screenStream.current = stream;
-        stream.getVideoTracks()[0].onended = () => { setScreenOn(false); getSocket()?.emit('screen:stop', { roomId }); };
+        stream.getVideoTracks()[0].onended = () => {
+          screenStream.current = null;
+          setScreenOn(false);
+          getSocket()?.emit('screen:stop', { roomId });
+          void offerToAll();
+        };
         setScreenOn(true);
         getSocket()?.emit('screen:start', { roomId });
+        await offerToAll();
       }
     } catch (e: any) {
       if (e.name === 'NotAllowedError') setPermError('Screen share permission denied');
       else setPermError(e.message);
     }
   };
+
+  const peerEntries = Object.entries(peerStreams);
+  const showSelf = camOn && !!selfStream?.getVideoTracks().length;
 
   return (
     <div className="flex items-center gap-1">
@@ -211,8 +268,29 @@ export function MediaControls({ roomId, members }: Props) {
         </div>
       )}
 
-      {/* Hidden local video */}
-      <video ref={localVideoRef} autoPlay muted playsInline className="hidden" />
+      {/* Self + peer video tiles */}
+      {(showSelf || peerEntries.length > 0) && (
+        <div className="fixed top-14 right-4 z-40 flex gap-2">
+          {peerEntries.map(([pid, stream]) => (
+            <video
+              key={pid}
+              autoPlay
+              playsInline
+              ref={(el) => { if (el && el.srcObject !== stream) el.srcObject = stream; }}
+              className="w-40 aspect-video rounded-lg bg-black object-cover border border-white/10"
+            />
+          ))}
+          {showSelf && (
+            <video
+              autoPlay
+              playsInline
+              muted
+              ref={(el) => { if (el && el.srcObject !== selfStream) el.srcObject = selfStream; }}
+              className="w-40 aspect-video rounded-lg bg-black object-cover border border-primary/40"
+            />
+          )}
+        </div>
+      )}
 
       <button
         onClick={toggleMic}
