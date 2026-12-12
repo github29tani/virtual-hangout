@@ -191,8 +191,8 @@ export function VideoPlayer({ roomId, canControl, initialState }: Props) {
               src={state.mediaUrl!}
               title={state.mediaTitle ?? 'Shared link'}
               className="w-full h-full border-0"
-              sandbox="allow-scripts allow-same-origin allow-presentation"
-              allow="autoplay; encrypted-media; picture-in-picture"
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
             />
             <a
               href={state.mediaUrl!}
