@@ -63,7 +63,7 @@ export function VideoPlayer({ roomId, canControl, initialState }: Props) {
     script.src = 'https://www.youtube.com/iframe_api';
     document.head.appendChild(script);
     (window as any).onYouTubeIframeAPIReady = initYTPlayer;
-    return () => { document.head.removeChild(script); };
+    return () => { script.remove(); };
   }, [isYouTube, ytId]);
 
   function initYTPlayer() {
